@@ -3,4 +3,5 @@
 declare(strict_types=1);
 define('TEPLO', 1);
 foreach (['core', 'telegram', 'mail', 'vkcab', 'cabs', 'relay', 'localbot'] as $m) require __DIR__ . '/../../app/' . $m . '.php';
-echo json_encode(LocalBot::cron()), "\n";
+// 197-я: e2e не прив'язуємо до дати — черга чекає вікна постачальника (mtve 1–28: 29–31 числа — до 1-го), стенд відправляє одразу
+echo json_encode(LocalBot::cron(time() + 40 * 86400)), "\n";
