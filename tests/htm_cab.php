@@ -199,4 +199,30 @@ stand('act=reset'); stand('act=set&scenario=gj_pd&today=2026-11-10&robot_delay=0
   $row = HtmCab::find($h2->heat('1000000061', 'Тестовий')['journal'], '10.11.2026', '60.478');
   ok('робот стенда прийняв ГДж-показання', ($row['status'] ?? '') === 'ok', $row); }
 stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-10&robot_delay=0');
+
+// ---------- 198-а: вхід за особовим рахунком і прізвищем; сторінка гарячої шаблоном тепла (/cabinet/hotwater, LastDtPok / LastValuePok) ----------
+stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=0&hot=tpl&acclogin=on');
+$h = new HtmCab(); try { $h->loginAcc('1000000061', 'ІНШИЙ'); ok('198: вхід за рахунком — чуже прізвище → bad_acc', false); } catch (CabErr $e) { ok('198: вхід за рахунком — чуже прізвище → bad_acc', $e->err === 'bad_acc', [$e->err, $e->site]); }
+$h = new HtmCab(); $hm = $h->loginAcc('1000000061', 'тестовий'); ok('198: вхід за рахунком і прізвищем (малими) → кабінет', str_contains($hm['body'], '/cabinet/logout'));
+$hp = $h->hot('1000000061', 'ТЕСТОВИЙ');
+ok('198: шаблон тепла на сторінці гарячої — форма наша (дата LastDtPok, поле LastValuePok, № з заголовка)', $hp['found'] && $hp['open'] && count($hp['vals']) === 1 && $hp['vals'][0]['sn'] === '20123456' && $hp['date'] === 'LastDtPok', [$hp['why'], $hp['vals'], $hp['date']]);
+$r = $h->saveHot('1000000061', 'ТЕСТОВИЙ', $hp, '12.11.2026', [['sn' => '20123456', 'value' => '176']]);
+ok('198: внесено шаблоном тепла → прийнято', $r['status'] === 'ok', $r);
+stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=0&hot=tpl2');
+$h = new HtmCab(); $h->login('test@stand.local', 'stand-pass-123'); $hp = $h->hot('1000000061', 'ТЕСТОВИЙ');
+ok('198: на сторінці гарячої лише посилання на водоміри → відкрили обидва, дві форми', $hp['open'] && count($hp['forms']) === 2 && array_column($hp['vals'], 'sn') === ['20123456', '20123457'], [$hp['why'], array_column($hp['vals'], 'sn')]);
+$pl = HtmCab::hotPlan($hp, [['sn' => '20123457', 'value' => '91'], ['sn' => '20123456', 'value' => '177']]);
+ok('198: два водоміри — за № у свої форми', $pl['ok'] && count($pl['map']) === 2, $pl);
+$r = $h->saveHot('1000000061', 'ТЕСТОВИЙ', $hp, '12.11.2026', [['sn' => '20123457', 'value' => '91'], ['sn' => '20123456', 'value' => '177']]);
+ok('198: дві форми — обидва значення в журналі того ж дня → прийнято', $r['status'] === 'ok', $r);
+$pl = HtmCab::hotPlan($hp, [['sn' => '55555555', 'value' => '1']]);
+ok('198: № не з сайту → sn_none (людині — які № на сайті)', !$pl['ok'] && in_array($pl['why'], ['sn_none', 'sn_other'], true), $pl);
+stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=0&hot=empty');
+$h = new HtmCab(); $h->login('test@stand.local', 'stand-pass-123'); $hp = $h->hot('1000000061', 'ТЕСТОВИЙ');
+ok('198: сторінка гарячої без форми — why no_form, сайт пише (без рахунку), будова без особистого', $hp['found'] && !$hp['open'] && $hp['why'] === 'no_form' && str_contains((string)$hp['say'], 'не зареєстровано') && !str_contains((string)$hp['say'], '1000000061')
+  && is_array($hp['look']) && !str_contains(json_encode($hp['look'], JSON_UNESCAPED_UNICODE), '1000000061') && !str_contains(json_encode($hp['look'], JSON_UNESCAPED_UNICODE), 'ТЕСТОВИЙ'), [$hp['say'], $hp['look']]);
+$sh = HtmCab::hotShape($hp); ok('198: hotShape несе say і look', isset($sh['look']['h']) && $sh['say'] !== null, $sh);
+stand('act=reset'); stand('act=set&scenario=account_login_closed&today=2026-11-12&robot_delay=0&hot=tpl');
+$h = new HtmCab(); try { $h->loginAcc('1000000061', 'ТЕСТОВИЙ'); ok('198: зареєстрований рахунок → acc_closed', false); } catch (CabErr $e) { ok('198: зареєстрований рахунок → acc_closed', $e->err === 'acc_closed', [$e->err, $e->site]); }
+stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=0&hot=&acclogin=');
 echo "\nИтог: $pass OK, $fail FAIL\n"; exit($fail ? 1 : 0);

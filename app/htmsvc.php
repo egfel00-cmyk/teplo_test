@@ -55,7 +55,15 @@ final class HtmSvc {
       'share_off' => $ru ? 'Вход ХТМ этой квартиры больше не доступен — подключите вход квартиры или отправьте ботом.' : 'Вхід ХТМ цієї квартири більше не доступний — підключіть вхід квартири або надішліть ботом.',
       'hot_acc' => $ru ? 'Впишите лицевой счёт ХТМ за горячую воду этой квартиры.' : 'Впишіть особовий рахунок ХТМ за гарячу воду цієї квартири.',
       'hot_none' => $ru ? 'В кабинете ХТМ этой квартиры нет раздела горячей воды. Передайте её через бот ХТМ @KPHTM_Bot или по телефону (057) 341-41-40.' : 'У кабінеті ХТМ цієї квартири немає розділу гарячої води. Передайте її через бот ХТМ @KPHTM_Bot або за телефоном (057) 341-41-40.',
-      'hot_form' => $ru ? 'Форма горячей воды на сайте ХТМ не такая, как мы ждали, — ничего не отправили. Передайте через бот ХТМ, а мы поправим робота.' : 'Форма гарячої води на сайті ХТМ не така, як ми чекали, — нічого не надіслали. Передайте через бот ХТМ, а ми виправимо робота.',
+      'hot_form' => $ru ? 'Страницу горячей воды в кабинете ХТМ (счёт {a}) открыли, но поля для показаний на ней не узнали — ничего не отправили.{s} В этот раз передайте ботом ХТМ @KPHTM_Bot или по телефону (057) 341-41-40 — эту страницу мы уже видим и исправим робота.' : 'Сторінку гарячої води в кабінеті ХТМ (рахунок {a}) відкрили, але поля для показань на ній не впізнали — нічого не надіслали.{s} Цього разу передайте ботом ХТМ @KPHTM_Bot або за телефоном (057) 341-41-40 — цю сторінку ми вже бачимо й виправимо робота.',
+      'hot_say' => $ru ? ' Сайт пишет: «{t}».' : ' Сайт пише: «{t}».',
+      // 198-а: водоміри на сайті є, але не зрозуміли, який чий
+      'hot_sn' => $ru ? 'На сайте ХТМ у счёта {a} водомеры горячей: {l}. Не поняли, какой из них ваш «{n}» — ничего не отправили. Впишите номер водомера, как на сайте, в настройках этого водомера.' : 'На сайті ХТМ у рахунку {a} водоміри гарячої: {l}. Не зрозуміли, який із них ваш «{n}» — нічого не надіслали. Впишіть номер водоміра, як на сайті, у налаштуваннях цього водоміра.',
+      'hot_more' => $ru ? 'На сайте ХТМ у счёта {a} водомеров горячей меньше ({k}), чем у вас в приложении ({n}). Проверьте, все ли ваши горячие водомеры на этом счёте.' : 'На сайті ХТМ у рахунку {a} водомірів гарячої менше ({k}), ніж у вас у застосунку ({n}). Перевірте, чи всі ваші гарячі водоміри на цьому рахунку.',
+      // 198-а: вхід за особовим рахунком і прізвищем (без пароля)
+      'hot_sur' => $ru ? 'Впишите фамилию владельца счёта ХТМ — как в квитанции ХТМ, по-украински.' : 'Впишіть прізвище власника рахунку ХТМ — як у квитанції ХТМ, українською.',
+      'bad_acc' => $ru ? 'ХТМ не пустил по счёту {a} с фамилией «{f}». Проверьте по квитанции ХТМ лицевой счёт и фамилию владельца — по-украински, без инициалов.' : 'ХТМ не впустив за рахунком {a} з прізвищем «{f}». Перевірте за квитанцією ХТМ особовий рахунок і прізвище власника — українською, без ініціалів.',
+      'acc_closed' => $ru ? 'Счёт {a} зарегистрирован в кабинете ХТМ с e-mail и паролем — вход по счёту ХТМ для него закрыт. Подключите вход ХТМ этой квартиры (e-mail и пароль) — тогда отправим.' : 'Рахунок {a} зареєстрований у кабінеті ХТМ з e-mail і паролем — вхід за рахунком ХТМ для нього закрито. Підключіть вхід ХТМ цієї квартири (e-mail і пароль) — тоді надішлемо.',
       'hot_bad' => $ru ? 'Нужны дата и показания горячих водомеров (целые м³).' : 'Потрібні дата й показання гарячих водомірів (цілі м³).',
     ][$k];
     foreach ($p as $a => $b) $m = str_replace('{' . $a . '}', (string)$b, $m);
@@ -189,7 +197,7 @@ final class HtmSvc {
     $o = ['id' => (int)$j['id'], 'acc' => $j['acc'], 'rid' => $p['rid'] ?? null, 'place' => $p['place'] ?? null, 'date' => $p['vals']['date'] ?? null, 'energy' => $p['vals']['energy'] ?? null, 'unit' => $p['vals']['eunit'] ?? 'Gcal',
       'status' => $j['status'], 'text' => $r['text'] ?? '', 'reason' => $r['reason'] ?? null, 'why' => $r['why'] ?? null, 'at' => strtotime((string)$j['created_at']) ?: null,
       'checkedAt' => $r['checkedAt'] ?? null, 'nextAt' => in_array($j['status'], ['pending', 'queued'], true) ? (int)$j['next_at'] : null, 'auto' => !empty($p['auto']), 'human' => $r['human'] ?? null, 'card' => (int)($p['card'] ?? 0),
-      'via' => !empty($p['cp']) ? 'p' : (!empty($p['cu']) ? 'o' : 'm')];   // 183-я: яким входом — p вхід квартири, o кабінет власника, m основний (стару невдачу іншим входом не показуємо)
+      'via' => !empty($p['am']) ? 'a' : (!empty($p['cp']) ? 'p' : (!empty($p['cu']) ? 'o' : 'm'))];   // 198-а: a — вхід за особовим рахунком   // 183-я: яким входом — p вхід квартири, o кабінет власника, m основний (стару невдачу іншим входом не показуємо)
     // 178-а: гаряча вода — дата й водоміри замість енергії
     return ($p['svc'] ?? '') === 'hot' ? array_merge($o, ['svc' => 'hot', 'date' => $p['date'] ?? null, 'items' => array_map(fn($i) => ['sn' => (string)($i['sn'] ?? ''), 'value' => (string)($i['value'] ?? ''), 'name' => (string)($i['name'] ?? '')], (array)($p['items'] ?? []))]) : $o;
   }
@@ -271,6 +279,24 @@ final class HtmSvc {
     if ($want === '') { if (count($accs) > 1) throw self::fail(409, 'pick_acc', [], ['accounts' => self::pubAccs($accs)]); $acc = $accs[0]; }
     else { $acc = null; foreach ($accs as $a) if ($a['acc'] === $want) $acc = $a; if (!$acc) throw self::fail(409, 'no_acc', ['a' => $want], ['accounts' => self::pubAccs($accs)]); }
     return [$cab, $acc, $c];
+  }
+  /** Прізвище для входу за рахунком: літери, апостроф, дефіс; 2–30. */
+  private static function sur(string $s): string {
+    $s = trim(preg_replace('/\s+/u', ' ', $s));
+    if (mb_strlen($s) < 2 || mb_strlen($s) > 30 || !preg_match("/^[\p{L}'’ʼ\- ]+$/u", $s)) throw self::fail(422, 'hot_sur');
+    return mb_strtoupper($s);
+  }
+  /** 198-а: увійти «за особовим рахунком» (без пароля). → [HtmCab, ['acc', 'sur'], псевдо-creds]. */
+  private static function enterAcc(int $uid, string $acc, string $sur, string $op): array {
+    $acc = preg_replace('/\D/', '', $acc); $cab = new HtmCab(25.0);
+    try { $cab->loginAcc($acc, $sur); }
+    catch (CabErr $e) {
+      self::diag(['op' => $op, 'user' => $uid, 'result' => $e->err, 'where' => 'login_acc', 'site' => CabWeb::mask($e->site), 'steps' => $cab->w->steps]);
+      if ($e->err === 'bad_acc') throw self::fail(422, 'bad_acc', ['a' => $acc, 'f' => $sur], $e->site !== '' ? ['site' => mb_substr($e->site, 0, 300)] : []);
+      if ($e->err === 'acc_closed') throw self::fail(409, 'acc_closed', ['a' => $acc]);
+      throw self::cabErr($e);
+    }
+    return [$cab, ['acc' => $acc, 'sur' => $sur], ['login' => '', 'extra' => '{}']];
   }
   private static function state(int $uid, string $s, string $pv = self::PROV): void { Db::q('UPDATE cab_creds SET state = ? WHERE user_id = ? AND prov = ?', [$s, $uid, $pv]); }
 
@@ -601,16 +627,21 @@ final class HtmSvc {
     $items = self::hotItems($in);
     // 180-я: без рахунку не беремо «єдиний у кабінеті» — він може бути від іншої квартири (спільна квартира учасника → «немає розділу гарячої»)
     if (preg_replace('/\D/', '', (string)($in['acc'] ?? '')) === '') throw self::fail(422, 'hot_acc');
-    $w = self::credFor($uid, $place, (string)$in['acc']);
-    $c = self::creds($w['u'], $w['p']); if (!$c) throw self::fail(409, 'off');
-    if ($c['state'] === 'bad_login') throw self::fail(401, 'relogin');
+    // 198-а: без входу e-mail — «Вхід за особовим рахунком» ХТМ: рахунок і прізвище з квитанції (у черзі — до надсилання)
+    $am = !empty($in['am']); $sur = $am ? self::sur((string)($in['sur'] ?? '')) : '';
+    if ($am) $w = ['u' => $uid, 'p' => self::PROV];
+    else {
+      $w = self::credFor($uid, $place, (string)$in['acc']);
+      $c = self::creds($w['u'], $w['p']); if (!$c) throw self::fail(409, 'off');
+      if ($c['state'] === 'bad_login') throw self::fail(401, 'relogin');
+    }
     $key = fn($it) => implode(',', array_map(fn($x) => $x['sn'] . '=' . $x['value'], $it));
     foreach (Db::q("SELECT * FROM cab_jobs WHERE user_id = ? AND prov = ? AND status IN ('queued', 'sending', 'pending', 'ok') ORDER BY id DESC LIMIT 20", [$uid, self::PROV])->fetchAll() as $j) {
       $p = self::js($j['payload']); if (($p['svc'] ?? '') === 'hot' && ($p['date'] ?? '') === $date && $key((array)($p['items'] ?? [])) === $key($items)) return ['ok' => true, 'dup' => true, 'job' => self::pubJob($j)];
     }
     self::limit($uid);
     $acc = preg_replace('/\D/', '', (string)($in['acc'] ?? ''));
-    $payload = ['svc' => 'hot', 'rid' => $rid, 'place' => $place, 'date' => $date, 'items' => $items, 'lang' => self::$lang] + (!empty($in['card']) ? ['card' => (int)$in['card']] : []) + self::whoP($uid, $w);
+    $payload = ['svc' => 'hot', 'rid' => $rid, 'place' => $place, 'date' => $date, 'items' => $items, 'lang' => self::$lang] + (!empty($in['card']) ? ['card' => (int)$in['card']] : []) + ($am ? ['am' => 1, 'sur' => $sur] : self::whoP($uid, $w));
     Db::q("INSERT INTO cab_jobs (user_id, prov, acc, payload, status, result, tries, next_at, created_at, updated_at) VALUES (?, ?, ?, ?, 'queued', ?, 0, ?, ?, ?)",
       [$uid, self::PROV, $acc, json_encode($payload, JSON_UNESCAPED_UNICODE), json_encode(['checkedAt' => time()]), time(), Http::iso(), Http::iso()]);
     $job = Db::one('SELECT * FROM cab_jobs WHERE id = ?', [Db::id()]);
@@ -618,21 +649,38 @@ final class HtmSvc {
     self::diag(['op' => 'hot', 'user' => $uid, 'result' => 'queued', 'n' => count($items)]);
     return ['ok' => true, 'job' => self::pubJob($job)];
   }
+  /** Сторінку гарячої відкрили, а форми не впізнали — людині: рахунок і що пише сайт (без цифр). */
+  private static function hotFormErr(string $acc, array $hp): HttpError {
+    $say = trim((string)($hp['say'] ?? '')); $s = $say !== '' ? self::h('hot_say', ['t' => CabWeb::mask($say, 160)]) : '';
+    return self::fail(409, 'hot_form', ['a' => $acc, 's' => $s], $say !== '' ? ['site' => CabWeb::mask($say, 200)] : []);
+  }
+  /** Форма є, а водоміри не зіставили — людині: які № на сайті й котрий наш не знайшовся. */
+  private static function hotPlanErr(string $acc, array $hp, ?string $why, array $items): HttpError {
+    $sns = array_values(array_unique(array_filter(array_map(fn($v) => (string)$v['sn'], (array)$hp['vals']))));
+    if ($why === 'more_items') return self::fail(409, 'hot_more', ['a' => $acc, 'k' => count((array)$hp['vals']), 'n' => count($items)], ['sns' => $sns]);
+    if ($sns && in_array($why, ['sn_none', 'sn_other', 'no_sn', 'sn_twice'], true)) {
+      $d = fn($x) => ltrim(preg_replace('/\D/', '', (string)$x), '0'); $miss = null;
+      foreach ($items as $it) { $a = $d($it['sn'] ?? ''); $hit = $a !== '' && array_filter($sns, fn($b) => ($b = $d($b)) !== '' && (str_ends_with($a, $b) || str_ends_with($b, $a))); if (!$hit) { $miss = $it; break; } }
+      $nm = $miss ? (trim((string)($miss['name'] ?? '')) ?: (($miss['sn'] ?? '') !== '' ? '№ ' . $miss['sn'] : '')) : '';
+      return self::fail(409, 'hot_sn', ['a' => $acc, 'l' => implode(', ', array_map(fn($x) => '№ ' . $x, $sns)), 'n' => $nm !== '' ? $nm : '?'], ['sns' => $sns, 'mid' => $miss['sn'] ?? null]);
+    }
+    return self::hotFormErr($acc, $hp);
+  }
   /** Внести гарячу з черги: увійти, знайти розділ гарячої, зіставити водоміри з полями, внести. → [рахунок, підсумок saveHot]. */
   private static function submitHot(int $uid, string $want, array $p, string $op, string $pv = self::PROV): array {
-    [$cab, $acc, $c] = self::enter($uid, $want, $op, $pv);
+    [$cab, $acc, $c] = !empty($p['am']) ? self::enterAcc($uid, $want, (string)($p['sur'] ?? ''), $op) : self::enter($uid, $want, $op, $pv);
     $hp = null;
     try {
-      $hp = $cab->hot($acc['acc'], $acc['sur']); self::hotMemo($uid, $acc['acc'], $hp, $pv);
+      $hp = $cab->hot($acc['acc'], $acc['sur']); if (empty($p['am'])) self::hotMemo($uid, $acc['acc'], $hp, $pv);
       if (!$hp['found']) { self::diag(['op' => $op, 'user' => $uid, 'result' => 'hot_none', 'hot' => HtmCab::hotShape($hp), 'steps' => $cab->w->steps]); throw self::fail(409, 'hot_none'); }
-      if (!$hp['open']) { self::diag(['op' => $op, 'user' => $uid, 'result' => $hp['closed'] ? 'closed' : 'hot_form', 'hot' => HtmCab::hotShape($hp), 'steps' => $cab->w->steps]); throw $hp['closed'] ? self::fail(409, 'closed', [], ['site' => mb_substr((string)$hp['closed'], 0, 300)]) : self::fail(409, 'hot_form'); }
+      if (!$hp['open']) { self::diag(['op' => $op, 'user' => $uid, 'result' => $hp['closed'] ? 'closed' : 'hot_form', 'hot' => HtmCab::hotShape($hp), 'steps' => $cab->w->steps]); throw $hp['closed'] ? self::fail(409, 'closed', [], ['site' => mb_substr((string)$hp['closed'], 0, 300)]) : self::hotFormErr($acc['acc'], $hp); }
       $pl = HtmCab::hotPlan($hp, (array)$p['items']);
-      if (!$pl['ok']) { self::diag(['op' => $op, 'user' => $uid, 'result' => 'hot_form', 'why' => $pl['why'], 'hot' => HtmCab::hotShape($hp), 'steps' => $cab->w->steps]); throw self::fail(409, 'hot_form'); }
+      if (!$pl['ok']) { self::diag(['op' => $op, 'user' => $uid, 'result' => 'hot_form', 'why' => $pl['why'], 'hot' => HtmCab::hotShape($hp), 'steps' => $cab->w->steps]); throw self::hotPlanErr($acc['acc'], $hp, $pl['why'], (array)$p['items']); }
       $ex = self::js($c['extra']);
       $r = $cab->saveHot($acc['acc'], $acc['sur'], $hp, (string)$p['date'], (array)$p['items'], ['phone' => (string)($ex['phone'] ?? ''), 'email' => (string)$c['login']]);
     } catch (CabErr $e) {
       self::diag(['op' => $op, 'user' => $uid, 'result' => $e->err === 'form_changed' ? 'hot_form' : $e->err, 'site' => CabWeb::mask($e->site), 'hot' => $hp ? HtmCab::hotShape($hp) : null, 'steps' => $cab->w->steps]);
-      if ($e->err === 'form_changed') throw self::fail(409, 'hot_form');
+      if ($e->err === 'form_changed') throw self::hotFormErr($acc['acc'], $hp ?? []);
       throw self::cabErr($e);
     } finally { $cab->logout(); }
     self::diag(['op' => $op, 'user' => $uid, 'result' => in_array($r['status'], ['ok', 'rejected'], true) ? $r['status'] : (!empty($r['unseen']) ? 'unseen' : 'pending'), 'flash' => CabWeb::mask((string)$r['flash'], 160), 'hot' => HtmCab::hotShape($hp), 'steps' => $cab->w->steps]);
@@ -685,6 +733,7 @@ final class HtmSvc {
     try {
       // 180-я: кабінетом власника — лише поки він дозволяє (міг вимкнути галочку чи прибрати людину між чергою й надсиланням);
       // 182-а: вхід — той, що зараз для квартири (людина могла додати чи забрати свій вхід квартири між чергою й надсиланням)
+      if (!empty($p['am'])) { [$a, $r] = self::submitHot($uid, (string)$j['acc'], $p, 'hotsend'); return self::record($uid, $a, $p, $r, (int)$j['id']); }   // 198-а: вхід за рахунком
       $cu = (int)($p['cu'] ?? $uid); $w = self::credFor($uid, (string)($p['place'] ?? ''), (string)$j['acc']);
       if ($cu !== $uid && $w['u'] !== $cu) throw self::fail(409, 'share_off');
       $p = array_diff_key($p, ['cu' => 1, 'cp' => 1]) + self::whoP($uid, $w);
@@ -695,7 +744,7 @@ final class HtmSvc {
     } catch (Throwable $e) {
       $why = $e instanceof HttpError ? preg_replace('/^cab_/', '', $e->err) : 'down';
       $human = $e instanceof HttpError ? (string)($e->extra['human'] ?? '') : self::h('down');
-      Db::q("UPDATE cab_jobs SET status = 'failed', result = ?, next_at = 0, updated_at = ? WHERE id = ?", [json_encode(['why' => $why, 'human' => mb_substr($human, 0, 300), 'field' => $e instanceof HttpError ? ($e->extra['field'] ?? null) : null, 'checkedAt' => time()], JSON_UNESCAPED_UNICODE), Http::iso(), $j['id']]);
+      Db::q("UPDATE cab_jobs SET status = 'failed', result = ?, next_at = 0, updated_at = ? WHERE id = ?", [json_encode(['why' => $why, 'human' => mb_substr($human, 0, 600), 'field' => $e instanceof HttpError ? ($e->extra['field'] ?? null) : null, 'checkedAt' => time()], JSON_UNESCAPED_UNICODE), Http::iso(), $j['id']]);
       Db::q('INSERT INTO audit_log (user_id, action, ip, created_at) VALUES (?, ?, ?, ?)', [$uid, ($p['svc'] ?? '') === 'hot' ? 'htm_cab_hot_failed' : 'htm_cab_auto_failed', null, Http::iso()]);
       $job = self::pubJob(Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$j['id']]));
       self::notify($uid, $job);
@@ -732,18 +781,19 @@ final class HtmSvc {
     $jobs = Db::q("SELECT * FROM cab_jobs WHERE prov = ? AND status = 'pending' AND next_at <= ? ORDER BY next_at LIMIT 6", [self::PROV, $now])->fetchAll();
     // перевіряємо тим кабінетом, яким вносили (180-я: спільна квартира — кабінет власника)
     // 182-а: і тим входом (основний чи вхід квартири — cp)
-    $by = []; foreach ($jobs as $j) { $p = self::js($j['payload']); $by[(int)($p['cu'] ?? $j['user_id']) . '|' . (string)($p['cp'] ?? self::PROV)][] = $j; }
+    // 198-а: вхід за рахунком — своя група на кожен рахунок і прізвище
+    $by = []; foreach ($jobs as $j) { $p = self::js($j['payload']); $by[!empty($p['am']) ? $j['user_id'] . '|am|' . $j['acc'] . '|' . ($p['sur'] ?? '') : (int)($p['cu'] ?? $j['user_id']) . '|' . (string)($p['cp'] ?? self::PROV)][] = $j; }
     foreach ($by as $key => $list) {
-      [$uid, $pv] = explode('|', (string)$key, 2); $uid = (int)$uid;
+      $kp = explode('|', (string)$key); $uid = (int)$kp[0]; $pv = $kp[1]; $amS = $pv === 'am' ? (string)($kp[3] ?? '') : null;
       $pages = []; $cab = null; $fatal = null;
-      try { [$cab] = self::enter($uid, (string)$list[0]['acc'], 'recheck', $pv); }
+      try { [$cab] = $amS !== null ? self::enterAcc($uid, (string)$list[0]['acc'], $amS, 'recheck') : self::enter($uid, (string)$list[0]['acc'], 'recheck', $pv); }
       catch (HttpError $e) { $fatal = $e->err; }
       foreach ($list as $j) {
         $p = self::js($j['payload']); $tries = (int)$j['tries'] + 1; $res = self::js($j['result']);
         $row = null; $err = $fatal;
         if (!$err) {
           try {
-            $accs = self::js((string)(self::creds($uid, $pv)['info'] ?? ''))['accounts'] ?? []; $sur = null; foreach ($accs as $a) if ($a['acc'] === $j['acc']) $sur = $a['sur'];
+            $accs = $amS !== null ? [['acc' => (string)$j['acc'], 'sur' => $amS]] : (self::js((string)(self::creds($uid, $pv)['info'] ?? ''))['accounts'] ?? []); $sur = null; foreach ($accs as $a) if ($a['acc'] === $j['acc']) $sur = $a['sur'];
             if ($sur === null) $err = 'cab_no_acc';
             elseif (($p['svc'] ?? '') === 'hot') { $pk = 'hot:' . $j['acc']; $pages[$pk] = $pages[$pk] ?? $cab->hot($j['acc'], $sur)['journal']; $row = HtmCab::findHot($pages[$pk], (string)$p['date'], array_column((array)$p['items'], 'value')); }
             else { $pages[$j['acc']] = $pages[$j['acc']] ?? $cab->heat($j['acc'], $sur)['journal']; $row = HtmCab::find($pages[$j['acc']], (string)$p['vals']['date'], (string)$p['vals']['energy']); }
@@ -751,7 +801,7 @@ final class HtmSvc {
         }
         $fin = $row && in_array($row['status'], ['ok', 'rejected'], true) ? $row['status'] : null;
         // пароль не подошёл или капча — ждать бессмысленно: «перевірте самі»
-        if (!$fin && in_array($err, ['cab_relogin', 'cab_captcha', 'cab_off', 'cab_no_acc'], true)) { $fin = 'unknown'; $res['why'] = substr($err, 4); }
+        if (!$fin && in_array($err, ['cab_relogin', 'cab_captcha', 'cab_off', 'cab_no_acc', 'cab_bad_acc', 'cab_acc_closed'], true)) { $fin = 'unknown'; $res['why'] = substr($err, 4); }
         if (!$fin && $tries >= count(self::AFTER)) { $fin = 'unknown'; $res['why'] = $row ? 'slow' : ($err ? 'down' : 'lost'); }
         $res['checkedAt'] = $now;
         if ($row) { $res['text'] = mb_substr((string)$row['text'], 0, 400); $res['reason'] = isset($row['reason']) ? mb_substr((string)$row['reason'], 0, 400) : ($res['reason'] ?? null); }

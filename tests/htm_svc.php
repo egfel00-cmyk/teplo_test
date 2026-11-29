@@ -336,4 +336,29 @@ ok('«Відправити» в картці: гаряча — у черзі Х�
 $st = ['places' => [['id' => 'p1', 'meter' => ['account' => '1000000061']], ['id' => 'pB', 'meter' => ['account' => '']]]]; $ac = [['acc' => '1000000061', 'sur' => 'Т']];
 ok('квитанції: вхід квартири — лише вона (рахунок один — він); основний — без неї', HtmBills::why($st, $ac, 'pB') === [['ok', ['place' => 'pB', 'acc' => '1000000061']]] && HtmBills::why($st, $ac, null, ['pB']) === [['ok', ['place' => 'p1', 'acc' => '1000000061']]]);
 stand('act=reset'); stand('act=set&scenario=ok');
+
+// ---------- 198-а: гаряча за особовим рахунком і прізвищем (без пароля); зрозумілі причини, коли не вийшло ----------
+Db::q('DELETE FROM rate_limits'); Db::q('DELETE FROM cab_jobs');
+stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=tpl&acclogin=on');
+$r = $b->req('POST', '/api/cab/htm/hot', ['acc' => '1000000061', 'am' => 1, 'sur' => 'Т', 'rid' => 'a1', 'place' => 'p1', 'date' => '12.11.2026', 'items' => [['sn' => '', 'value' => '176']], 'lang' => 'uk']);
+ok('198: за рахунком — без прізвища → 422 hot_sur з порадою', $r->status === 422 && ($r->body['error'] ?? '') === 'cab_hot_sur' && str_contains((string)($r->body['human'] ?? ''), 'прізвище'), $r->body);
+$r = $b->req('POST', '/api/cab/htm/hot', ['acc' => '1000000061', 'am' => 1, 'sur' => 'тестовий', 'rid' => 'a1', 'place' => 'p1', 'date' => '12.11.2026', 'items' => [['sn' => '', 'value' => '176']], 'lang' => 'uk']);
+$aj = (int)($r->body['job']['id'] ?? 0); $ap = json_decode((string)(Db::one('SELECT payload FROM cab_jobs WHERE id = ?', [$aj])['payload'] ?? ''), true) ?: [];
+ok('198: за рахунком — у черзі am, прізвище великими, via a', $r->status === 200 && ($ap['am'] ?? 0) === 1 && ($ap['sur'] ?? '') === 'ТЕСТОВИЙ' && ($r->body['job']['via'] ?? '') === 'a', [$r->body, $ap]);
+$out = HtmSvc::cron(time() + 3600); $jr = Db::one('SELECT status, result FROM cab_jobs WHERE id = ?', [$aj]);
+ok('198: cron вніс за рахунком (без пароля) → прийнято', in_array([$aj, 'auto ok'], $out, true) || $jr['status'] === 'ok', [$out, $jr]);
+Db::q('DELETE FROM rate_limits');
+$r = $b->req('POST', '/api/cab/htm/hot', ['acc' => '1000000061', 'am' => 1, 'sur' => 'Іванов', 'rid' => 'a2', 'place' => 'p1', 'date' => '12.11.2026', 'items' => [['sn' => '', 'value' => '177']], 'lang' => 'uk']);
+$aj = (int)($r->body['job']['id'] ?? 0); HtmSvc::cron(time() + 3600); $jr = Db::one('SELECT status, result FROM cab_jobs WHERE id = ?', [$aj]); $res = json_decode((string)$jr['result'], true) ?: [];
+ok('198: чуже прізвище — «Не надіслано»: ХТМ не впустив за рахунком … з прізвищем «ІВАНОВ», перевірте за квитанцією', $jr['status'] === 'failed' && ($res['why'] ?? '') === 'bad_acc' && str_contains((string)($res['human'] ?? ''), 'не впустив') && str_contains((string)($res['human'] ?? ''), 'ІВАНОВ'), $res);
+Db::q('DELETE FROM rate_limits'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=empty&acclogin=on');
+$r = $b->req('POST', '/api/cab/htm/hot', ['acc' => '1000000061', 'am' => 1, 'sur' => 'Тестовий', 'rid' => 'a3', 'place' => 'p1', 'date' => '12.11.2026', 'items' => [['sn' => '', 'value' => '178']], 'lang' => 'uk']);
+$aj = (int)($r->body['job']['id'] ?? 0); HtmSvc::cron(time() + 3600); $jr = Db::one('SELECT status, result FROM cab_jobs WHERE id = ?', [$aj]); $res = json_decode((string)$jr['result'], true) ?: [];
+ok('198: сторінка гарячої без поля — причина словами: рахунок, «Сайт пише: …не зареєстровано…», бот і телефон', $jr['status'] === 'failed' && ($res['why'] ?? '') === 'hot_form' && str_contains((string)$res['human'], '1000000061') && str_contains((string)$res['human'], 'Сайт пише') && str_contains((string)$res['human'], 'не зареєстровано') && str_contains((string)$res['human'], '@KPHTM_Bot'), $res);
+$hh = HtmSvc::summary(); ok('198: /api/health → htmcab.hot.look — будова сторінки без рахунку й прізвища', isset($hh['hot']['look']['h']) && !str_contains(json_encode($hh['hot'], JSON_UNESCAPED_UNICODE), '1000000061') && !str_contains(json_encode($hh['hot'], JSON_UNESCAPED_UNICODE), 'ТЕСТОВИЙ'), $hh['hot'] ?? null);
+Db::q('DELETE FROM rate_limits'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=tpl2&acclogin=on');
+$r = $b->req('POST', '/api/cab/htm/hot', ['acc' => '1000000061', 'am' => 1, 'sur' => 'Тестовий', 'rid' => 'a4', 'place' => 'p1', 'date' => '12.11.2026', 'items' => [['sn' => '777777', 'value' => '179', 'name' => 'Кухня']], 'lang' => 'uk']);
+$aj = (int)($r->body['job']['id'] ?? 0); HtmSvc::cron(time() + 3600); $jr = Db::one('SELECT status, result FROM cab_jobs WHERE id = ?', [$aj]); $res = json_decode((string)$jr['result'], true) ?: [];
+ok('198: № не той — «на сайті водоміри гарячої: № 20123456, № 20123457… ваш «Кухня»… впишіть номер»', $jr['status'] === 'failed' && ($res['why'] ?? '') === 'hot_sn' && str_contains((string)$res['human'], '№ 20123456, № 20123457') && str_contains((string)$res['human'], '«Кухня»'), $res);
+stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=&acclogin='); Db::q('DELETE FROM rate_limits'); Db::q('DELETE FROM cab_jobs');
 echo "\nИтог: $pass OK, $fail FAIL\n"; exit($fail ? 1 : 0);

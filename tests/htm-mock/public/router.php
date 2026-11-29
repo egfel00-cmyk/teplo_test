@@ -31,6 +31,8 @@ if (str_starts_with($path, '/cabinet')) {
   if ($path === "/cabinet/heat/viewall/$ACC/$SUR/$SN") { page_viewall(); return; }
   // 178-а: гаряча вода — синтетика стенда: на живому кабінеті розділ є («можете залишити показання гарячої води та тепла»), але сторінку не бачили (у власника гарячої немає)
   if ($path === "/cabinet/hw/$ACC/$SUR" && opt('hot') !== 'off') { $method === 'POST' ? do_save_hot() : page_hot(); return; }
+  // 198-а: як на живому (бій 29.11: `/cabinet/hotwater/{acc}/{sur}`): tpl — форма шаблоном тепла (LastDtPok / LastValuePok) на кожен водомір; empty — сторінка без форми
+  if (preg_match('~^/cabinet/hotwater/' . preg_quote($ACC, '~') . '/' . preg_quote($SUR, '~') . '(?:/(\d+))?$~u', $path, $hm) && in_array(opt('hot'), ['tpl', 'tpl2', 'empty'], true)) { $method === 'POST' ? do_save_tpl($hm[1] ?? '') : page_tpl($hm[1] ?? ''); return; }
   // платежі і квитанція — синтетика стенда (07.11.2026): на живом кабинете раздел /cabinet/payments/… есть, его вид не снят — осмотр робота (HtmCab::explore) покажет
   if ($path === "/cabinet/payments/$ACC/$SUR") { page_payments(); return; }
   // «Довідка по теплу (нова)» — заголовки как на живом (осмотр 07.11.2026, htmcab.explore th); значения — синтетика
@@ -66,7 +68,7 @@ function do_login(): void {
   if (scenario() === 'bad_credentials') { page('Кабінет | Сторінка входу', login_html('Невірний логін або пароль.'), 200); return; }
   if ($byEmail) $ok = post($L['email']) === $c['email'] && post($L['password']) === $c['password'];
   else {
-    if (!empty($s['registered']) || scenario() === 'account_login_closed') { page('Кабінет | Сторінка входу', '<div class="alert alert-danger flash" data-marker="stand-account-login-closed">Вхід за особовим рахунком закритий: абонент зареєстрований. Увійдіть за логіном і паролем.</div>' . login_html(), 200); return; }
+    if ((!empty($s['registered']) && opt('acclogin') !== 'on') || scenario() === 'account_login_closed') { page('Кабінет | Сторінка входу', '<div class="alert alert-danger flash" data-marker="stand-account-login-closed">Вхід за особовим рахунком закритий: абонент зареєстрований. Увійдіть за логіном і паролем.</div>' . login_html(), 200); return; }
     $ok = post($L['account']) === $c['account'] && mb_strtoupper((string)post($L['surname'])) === mb_strtoupper($c['surname']);
   }
   if (!$ok) { page('Кабінет | Сторінка входу', login_html('Невірний логін або пароль.'), 200); return; }
@@ -275,7 +277,8 @@ function do_admin(): void {
   if ($a === 'set') { opt_set('scenario', in_array($_POST['scenario'] ?? '', SCENARIOS, true) && $_POST['scenario'] !== 'ok' ? $_POST['scenario'] : ''); opt_set('today', preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['today'] ?? '') ? $_POST['today'] : ''); opt_set('robot_delay', ctype_digit($_POST['robot_delay'] ?? '') ? $_POST['robot_delay'] : '');
     opt_set('open', ($_POST['open'] ?? '') === '1' ? '1' : '');   // лише на цей set: наступний set без open — вікно знову за датою
     if (isset($_POST['spr'])) opt_set('spr', $_POST['spr'] === 'house' ? 'house' : '');
-    if (isset($_POST['hot'])) opt_set('hot', in_array($_POST['hot'], ['off', 'two', 'reject', 'pending', 'nosn', 'card'], true) ? $_POST['hot'] : '');
+    if (isset($_POST['hot'])) opt_set('hot', in_array($_POST['hot'], ['off', 'two', 'reject', 'pending', 'nosn', 'card', 'tpl', 'tpl2', 'empty'], true) ? $_POST['hot'] : '');
+    if (isset($_POST['acclogin'])) opt_set('acclogin', $_POST['acclogin'] === 'on' ? 'on' : '');   // 198-а: абонент не зареєстрований — вхід за рахунком відкритий
     if (isset($_POST['bill_ym'])) opt_set('bill_ym', preg_match('/^(20\d\d-\d\d|none)$/', $_POST['bill_ym']) ? $_POST['bill_ym'] : ''); if (isset($_POST['bill_pay'])) opt_set('bill_pay', preg_match('/^-?\d+\.\d\d$/', $_POST['bill_pay']) ? $_POST['bill_pay'] : ''); }
   if ($a === 'robot') robot_tick(true);
   if ($a === 'reset') st_reset();
@@ -287,9 +290,10 @@ function do_admin(): void {
 // ---------------- 178-а: гаряча вода (синтетика) ----------------
 // opt hot: '' — один водомір 20123456; two — два (20123456, 20123457); off — розділу немає; reject — менше за попередні → «не прийнято»;
 // pending — статус «очікують перевірки» до act=robot; nosn — у рядку немає №; card — посилання лише на картці рахунку (не на головній)
-function hot_meters(): array { $o = opt('hot'); return $o === 'two' ? [['sn' => '20123456', 'prev' => 175], ['sn' => '20123457', 'prev' => 90]] : [['sn' => '20123456', 'prev' => 175]]; }
+function hot_meters(): array { $o = opt('hot'); return $o === 'two' || $o === 'tpl2' ? [['sn' => '20123456', 'prev' => 175], ['sn' => '20123457', 'prev' => 90]] : [['sn' => '20123456', 'prev' => 175]]; }
 function hot_link(): string {
   if (opt('hot') === 'off' || (opt('hot') === 'card' && ($_SERVER['REQUEST_URI'] ?? '') !== acc_url())) return '';
+  if (in_array(opt('hot'), ['tpl', 'tpl2', 'empty'], true)) return '<p><a href="' . h(acc_url('/cabinet/hotwater')) . '">Гаряча вода</a></p>';
   return '<p><a href="' . h(acc_url('/cabinet/hw')) . '">Залишити показання по гарячій воді</a></p>';
 }
 function page_hot(string $flash = '', string $cls = ''): void {
@@ -322,4 +326,31 @@ function do_save_hot(): void {
   if (opt('hot') === 'reject') foreach ($ms as $m) if (isset($vals[$m['sn']]) && (float)$vals[$m['sn']] < $m['prev']) { $st = 'rejected'; $text = 'Статус: Показання не принйяті з причини: Поточні показання менші за попередні.'; }
   $s = st(); $s['hot_journal'][] = ['date' => $ymd, 'vals' => array_values($vals), 'status' => $st, 'text' => $text]; st_save($s);
   page_hot('Показання збережено.', 'alert-success');
+}
+
+// ---------------- 198-а: гаряча шаблоном тепла (синтетика: живої сторінки ще не бачили — так виглядала б, якби ХТМ узяв шаблон тепла) ----------------
+// tpl — одна сторінка, форма на кожен водомір (заголовок «ПУ …, №…»); tpl2 — на головній гарячої лише посилання на водоміри; empty — без форми, з текстом
+function page_tpl(string $sn = ''): void {
+  $s = st(); $j = $s['hot_journal'] ?? []; $t = today(); $ms = opt('hot') === 'tpl2' || opt('hot') === 'tpl' ? hot_meters() : [];
+  if (opt('hot') === 'empty') { page('Кабінет | Гаряча вода', '<h3>ГАРЯЧА ВОДА</h3><p class="stand-empty">Для особового рахунку ' . h(st()['credentials']['account']) . ' квартирних приладів обліку гарячої води не зареєстровано. Зверніться до абонентського відділу.</p>', 200, true); return; }
+  if (opt('hot') === 'tpl2' && $sn === '') { page('Кабінет | Гаряча вода', '<h3>ГАРЯЧА ВОДА</h3>' . implode('', array_map(fn($m) => '<p><a href="' . h(acc_url('/cabinet/hotwater') . '/' . $m['sn']) . '">Водомір №' . h($m['sn']) . '</a></p>', $ms)), 200, true); return; }
+  if ($sn !== '') $ms = array_values(array_filter($ms, fn($m) => $m['sn'] === $sn));
+  $body = '';
+  foreach ($ms as $m) {
+    $body .= '<h4 class="panel-title">ВІДОМІСТЬ ПОКАЗАНЬ НА ' . ua_date($t) . ': ПУ Водомір ГВ, №' . h($m['sn']) . '</h4>';
+    if (!window_open()) { $body .= '<p>Прийом показань тимчасово зупинений для проведення нарахувань. Прийом показань буде доступний після 5-го числа.</p>'; continue; }
+    $body .= '<form method="post" action="' . h(acc_url('/cabinet/hotwater') . '/' . $m['sn']) . '"><input type="hidden" name="sn" value="' . h($m['sn']) . '"><p><label>Дата зняття показань <input type="text" name="LastDtPok" value=""></label></p>'
+      . '<p><label>Показання, м3 <input type="text" name="LastValuePok" value=""></label></p><input type="submit" name="save" value="Зберегти"></form>';
+  }
+  $body .= '<table class="stand-journal">';
+  foreach (array_reverse($j) as $r) { $c = $r['status'] === 'ok' ? 'bg-success' : ($r['status'] === 'rejected' ? 'bg-danger' : ''); $body .= '<tr><td class="' . $c . '">' . ua_date($r['date']) . '</td>' . implode('', array_map(fn($v) => '<td>' . h((string)$v) . '</td>', $r['vals'])) . '</tr><tr><td colspan="3">' . h($r['text']) . '</td></tr>'; }
+  page('Кабінет | Гаряча вода', $body . '</table>', 200, true);
+}
+function do_save_tpl(string $sn): void {
+  if (!window_open()) { page_tpl($sn); return; }
+  log_req('save_hot', ['fields' => array_keys($_POST), 'sn' => $sn]);
+  $ymd = ymd_from_ua(trim((string)post('LastDtPok'))); $v = trim((string)post('LastValuePok'));
+  if (!$ymd || !preg_match('/^\d+(\.\d+)?$/', $v)) { page('Кабінет | Гаряча вода', '<div class="alert alert-danger flash">Невірні дані.</div>', 200, true); return; }
+  $s = st(); $s['hot_journal'][] = ['date' => $ymd, 'vals' => [$v], 'status' => 'ok', 'text' => 'Статус: Показання успішно додані в базу даних.']; st_save($s);
+  page_tpl($sn);
 }

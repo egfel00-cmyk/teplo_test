@@ -521,6 +521,15 @@ final class HtmCab {
     $m = self::msgs(CabWeb::dom($r['body']));
     throw new CabErr('bad_login', implode(' ', array_slice($m['err'], 0, 2)));
   }
+  /** 198-а: «Вхід за особовим рахунком» (сторінка входу ХТМ, 29.11: поля rash і lastn, кнопка acc-signin) — без пароля, для незареєстрованих у кабінеті.
+   *  «Після реєстрації вхід за особовим рахунком буде закритий» — тоді acc_closed (потрібен вхід e-mail і пароль). */
+  public function loginAcc(string $acc, string $sur): array {
+    $this->get('/cabinet');
+    $r = $this->post(self::base() . '/cabinet/login', [['rash', $acc], ['lastn', mb_strtoupper($sur)], ['acc-signin', '']]);
+    if (str_contains($r['body'], '/cabinet/logout')) { $this->home = $r; return $r; }
+    $m = self::msgs(CabWeb::dom($r['body'])); $t = implode(' ', array_slice($m['err'], 0, 2));
+    throw new CabErr(preg_match('/закрит|зареєстрован|зарегистрирован/iu', $t) ? 'acc_closed' : 'bad_acc', $t);
+  }
   /** Выйти (вежливо: не оставлять сессий робота на сайте ХТМ); ошибки не важны. */
   public function logout(): void { try { if ($this->w->jar) $this->w->req('GET', self::base() . '/cabinet/logout'); } catch (Throwable $e) {} }
   /** Особові рахунки кабинета: [['acc' => '…', 'sur' => 'ПРІЗВИЩЕ']] — из ссылок /cabinet/{рахунок}/{прізвище}. */
@@ -1104,33 +1113,96 @@ final class HtmCab {
     if (!$best) { try { $r = $this->get('/cabinet/' . rawurlencode($acc) . '/' . rawurlencode(mb_strtoupper($sur))); if ($r['code'] === 200) $scan((string)$r['body'], (string)$r['url']); } catch (CabErr $e) { if ($e->err === 'captcha') throw $e; } }
     return $best;
   }
-  /** Сторінка гарячої води: чи є, відкрита форма (дата + поля водомірів з № із рядка), журнал. Нічого не вносить. */
+  /** Сторінка гарячої води: чи є, відкрита форма (дата + поля водомірів з № із рядка), журнал. Нічого не вносить.
+   *  198-а (бій 29.11 21:30: `/cabinet/hotwater/{acc}/{sur}` 200, форми «немає»): форма з полями як у тепла (LastDtPok / LastValuePok) — теж наша, бо це сторінка гарячої
+   *  (раніше пропускали як «форму тепла»); форми по одній на водомір — усі (`forms`); на сторінці лише посилання на водоміри — відкриваємо їх (до 4).
+   *  Не зрозуміли — `look`: будова сторінки без особистого (заголовки, форми й імена полів, посилання, текст — цифри #, рахунок і прізвище — {acc}/{sur}). */
   public function hot(string $acc, string $sur): array {
-    $o = ['found' => false, 'url' => null, 'open' => false, 'closed' => null, 'date' => null, 'vals' => [], 'fields' => [], 'action' => null, 'journal' => [], 'html' => '', 'why' => null];
+    $o = ['found' => false, 'url' => null, 'open' => false, 'closed' => null, 'date' => null, 'vals' => [], 'fields' => [], 'action' => null, 'forms' => [], 'journal' => [], 'html' => '', 'why' => null, 'say' => null, 'look' => null];
     $u = $this->hotUrl($acc, $sur); if (!$u) { $o['why'] = 'no_link'; return $o; }
     $r = $this->get($u); if ($r['code'] !== 200) { $o['why'] = 'http_' . $r['code']; return $o; }
     $o['found'] = true; $o['url'] = $r['url']; $o['html'] = $r['body'];
     $x = CabWeb::dom($r['body']); $txt = CabWeb::sp($x->document->textContent ?? '');
     $o['journal'] = self::hotJournal($x);
+    $o['forms'] = self::hotForms($x, $r['url']);
+    // лише посилання на окремі водоміри (як «viewall» у тепла) — відкриваємо їх, нічого не натискаючи
+    if (!$o['forms']) {
+      $base = rtrim((string)parse_url($r['url'], PHP_URL_PATH), '/'); $subs = [];
+      foreach ($x->query('//a[@href]') as $a) {
+        $h = CabWeb::abs(html_entity_decode((string)$a->getAttribute('href')), $r['url']); $pp = rtrim((string)parse_url($h, PHP_URL_PATH), '/');
+        if ($this->w->sameSite($h) && $pp !== $base && str_starts_with(rawurldecode($pp), rawurldecode($base) . '/') && !preg_match('~logout|remove|delete|/del\b|/add\b~i', $pp) && !in_array($h, $subs, true)) $subs[] = $h;
+      }
+      foreach (array_slice($subs, 0, 4) as $su) {
+        try { $sr = $this->get($su); } catch (CabErr $e) { if ($e->err === 'captcha') throw $e; continue; }
+        if ($sr['code'] !== 200) continue;
+        $sx = CabWeb::dom($sr['body']); $o['journal'] = array_merge($o['journal'], self::hotJournal($sx));
+        foreach (self::hotForms($sx, $sr['url']) as $f) { $f['page'] = $sr['url']; $f['html'] = $sr['body']; $o['forms'][] = $f; }
+        $txt .= ' ' . CabWeb::sp($sx->document->textContent ?? '');
+      }
+    }
+    foreach ($o['forms'] as $fi => &$f) { foreach ($f['vals'] as &$v) { $v['key'] = $fi . '|' . $v['name']; $o['vals'][] = $v; } unset($v); } unset($f);
+    if ($o['forms']) { $f0 = $o['forms'][0]; $o['fields'] = $f0['fields']; $o['date'] = $f0['date']; $o['action'] = $f0['action']; $o['open'] = (bool)array_filter($o['forms'], fn($f) => $f['date'] !== null); }
+    if (!$o['open'] && preg_match('/[^.]*тимчасово\s+зупинен[^.]*\.[^.]*\./u', $txt, $m)) $o['closed'] = trim($m[0]);
+    if (!$o['open'] && !$o['closed']) {
+      $o['why'] = $o['vals'] ? 'no_date' : 'no_form';
+      $o['say'] = self::hotSay($x, $acc, $sur);
+      $o['look'] = self::hotLook($x, $r['url'], $acc, $sur);
+    }
+    return $o;
+  }
+  /** Форми показань гарячої на сторінці: [{fields, date, vals, action}]. Поле значення: шаблон тепла (LastValuePok) — одне на форму, № — з рядка/заголовка сторінки. */
+  private static function hotForms(DOMXPath $x, string $url): array {
+    $out = []; $pageSn = '';
+    foreach ($x->query('//h1|//h2|//h3|//h4|//caption|//div[contains(@class,"title")]') as $hn) if (preg_match('/№\s*([\w\-\/\.]{4,30})\s*$/u', CabWeb::sp($hn->textContent), $m)) { $pageSn = preg_replace('/\D/', '', $m[1]); break; }
     foreach ($x->query('//form') as $f) {
       $ins = $x->query('.//input|.//select|.//textarea|.//button', $f); $fs = []; $date = null; $vals = [];
+      $heatLike = $x->query(".//input[@name='" . self::F['energy'] . "']", $f)->length > 0;
+      if ($x->query(".//input[@name='passw' or @name='lastn' or @name='rash' or @type='password']", $f)->length) continue;   // форма входу
       foreach ($ins as $i) {
         $nm = (string)$i->getAttribute('name'); if ($nm === '') continue;
         $tp = strtolower($i->nodeName === 'input' ? ($i->getAttribute('type') ?: 'text') : $i->nodeName);
         $ctx = self::hotCtx($x, $i);
         $fs[] = ['name' => $nm, 'type' => $tp, 'value' => (string)$i->getAttribute('value'), 'ph' => mb_substr((string)$i->getAttribute('placeholder'), 0, 40), 'lbl' => mb_substr($ctx, 0, 120)];
         if (in_array($tp, ['hidden', 'submit', 'button', 'checkbox', 'radio', 'email', 'tel', 'password', 'select', 'textarea'], true)) continue;
+        if ($heatLike) {   // шаблон тепла: дата — LastDtPok, показання — LastValuePok, решта (об'єм, години…) — як на сторінці
+          if ($nm === self::F['date']) $date = $nm;
+          elseif ($nm === self::F['energy']) $vals[] = ['name' => $nm, 'sn' => self::hotSn($ctx, (string)$i->getAttribute('value')) ?: $pageSn, 'lbl' => mb_substr($ctx, 0, 120)];
+          continue;
+        }
         if (preg_match('/phone|tel|e-?mail|note|prim|comment|koment|passw|login|rash|lastn/i', $nm)) continue;
         if ($date === null && ($tp === 'date' || preg_match('/dt|date|data/i', $nm . ' ' . $i->getAttribute('id')) || preg_match('/^Дата/u', $ctx))) { $date = $nm; continue; }
         $vals[] = ['name' => $nm, 'sn' => self::hotSn($ctx, (string)$i->getAttribute('value')), 'lbl' => mb_substr($ctx, 0, 120)];
       }
-      if (!$vals || $x->query(".//input[@name='" . self::F['energy'] . "']", $f)->length) continue;   // форма входу / тепла — не наша
-      $o['fields'] = $fs; $o['date'] = $date; $o['vals'] = $vals; $o['open'] = $date !== null;
-      $o['action'] = CabWeb::abs((string)($f->getAttribute('action') ?: $r['url']), $r['url']);
-      break;
+      if (!$vals) continue;
+      $out[] = ['fields' => $fs, 'date' => $date, 'vals' => $vals, 'action' => CabWeb::abs((string)($f->getAttribute('action') ?: $url), $url), 'page' => $url, 'html' => null];
     }
-    if (!$o['open'] && preg_match('/[^.]*тимчасово\s+зупинен[^.]*\.[^.]*\./u', $txt, $m)) $o['closed'] = trim($m[0]);
-    if (!$o['open'] && !$o['closed']) $o['why'] = $o['vals'] ? 'no_date' : 'no_form';
+    return $out;
+  }
+  /** Що пише сторінка (для людини): перше речення з основного тексту — без цифр рахунку й прізвища. */
+  private static function hotSay(DOMXPath $x, string $acc, string $sur): ?string {
+    $kw = '/гаряч|водомір|прилад|показан|немає|відсутн|не\s+знайден|не\s+зареєстр|зверніться/iu';
+    foreach ($x->query('//main//p|//p|//li|//td|//*[contains(@class,"alert")]|//div[not(.//div) and not(.//p) and not(.//table)]') as $n) {
+      if ($x->query('ancestor::nav|ancestor::header|ancestor::footer|ancestor::a|ancestor::form|ancestor::script', $n)->length) continue;
+      $t = CabWeb::sp(implode(' ', array_map(fn($q) => $q->nodeValue, iterator_to_array($x->query('.//text()', $n)))));
+      if (mb_strlen($t) < 12 || mb_strlen($t) > 400 || !preg_match($kw, $t)) continue;
+      foreach ([$acc, mb_strtoupper($sur), $sur] as $k) if ($k !== '') $t = str_ireplace($k, '…', $t);
+      return mb_substr($t, 0, 220);
+    }
+    return null;
+  }
+  /** Будова незнайомої сторінки гарячої — без особистого: для /api/health (щоб наступна сесія знала, що там). */
+  private static function hotLook(DOMXPath $x, string $url, string $acc, string $sur): array {
+    $mp = function (string $u) use ($acc, $sur): string { $p = rawurldecode((string)(parse_url($u, PHP_URL_PATH) ?: '/')); foreach ([[$acc, '{acc}'], [mb_strtoupper($sur), '{sur}'], [$sur, '{sur}']] as [$k, $v]) if ($k !== '') $p = str_ireplace($k, $v, $p); return mb_substr(preg_replace('/\d/', '#', $p), 0, 90); };
+    $mt = function (string $t, int $n) use ($sur): string { foreach ([mb_strtoupper($sur), $sur] as $k) if ($k !== '') $t = str_ireplace($k, '{sur}', $t); return CabWeb::mask($t, $n); };
+    $o = ['h' => [], 'forms' => [], 'links' => [], 'th' => [], 'txt' => ''];
+    foreach ($x->query('//h1|//h2|//h3|//h4|//caption') as $h) if (count($o['h']) < 6 && ($t = $mt($h->textContent, 90)) !== '') $o['h'][] = $t;
+    foreach ($x->query('//form') as $f) $o['forms'][] = strtoupper((string)($f->getAttribute('method') ?: 'get')) . ' ' . $mp(CabWeb::abs((string)($f->getAttribute('action') ?: $url), $url)) . ' ' . implode(',', array_slice(array_map(fn($i) => (string)$i->getAttribute('name') . ':' . strtolower((string)($i->getAttribute('type') ?: $i->nodeName)), iterator_to_array($x->query('.//input[@name]|.//select[@name]|.//textarea[@name]|.//button[@name]', $f))), 0, 14));
+    $o['forms'] = array_slice($o['forms'], 0, 5);
+    $loose = $x->query('//input[@name][not(ancestor::form)]|//select[@name][not(ancestor::form)]'); if ($loose->length) $o['loose'] = array_slice(array_map(fn($i) => (string)$i->getAttribute('name'), iterator_to_array($loose)), 0, 10);
+    foreach ($x->query('//a[@href]') as $a) { $k = $mp(CabWeb::abs((string)$a->getAttribute('href'), $url)); if (str_starts_with($k, '/cabinet') && count($o['links']) < 20 && !in_array($k, array_column($o['links'], 0), true)) $o['links'][] = [$k, $mt($a->textContent, 30)]; }
+    foreach ($x->query('//th') as $th) if (count($o['th']) < 12 && ($t = $mt($th->textContent, 40)) !== '') $o['th'][] = $t;
+    $o['js'] = $x->query('//script[@src]')->length . '/' . $x->query('//script[not(@src)]')->length;
+    $o['txt'] = $mt(implode(' ', array_map(fn($n) => $n->nodeValue, iterator_to_array($x->query('//body//text()[not(ancestor::script) and not(ancestor::style)]')))), 400);
     return $o;
   }
   /** Текст навколо поля: рядок таблиці, <label for>, обгортка <label>, батьківський блок. */
@@ -1181,13 +1253,13 @@ final class HtmCab {
     if (!$items) return ['ok' => false, 'map' => [], 'why' => 'no_items'];
     if (count($items) > count($vs)) return ['ok' => false, 'map' => [], 'why' => 'more_items'];
     $d = fn($s) => ltrim(preg_replace('/\D/', '', (string)$s), '0');
-    if (count($items) === 1 && count($vs) === 1) { $a = $d($items[0]['sn'] ?? ''); $b = $d($vs[0]['sn']); if ($a === '' || $b === '' || str_ends_with($a, $b) || str_ends_with($b, $a)) return ['ok' => true, 'map' => [$vs[0]['name'] => (string)$items[0]['value']], 'why' => null]; return ['ok' => false, 'map' => [], 'why' => 'sn_other']; }
+    if (count($items) === 1 && count($vs) === 1) { $a = $d($items[0]['sn'] ?? ''); $b = $d($vs[0]['sn']); if ($a === '' || $b === '' || str_ends_with($a, $b) || str_ends_with($b, $a)) return ['ok' => true, 'map' => [($vs[0]['key'] ?? $vs[0]['name']) => (string)$items[0]['value']], 'why' => null]; return ['ok' => false, 'map' => [], 'why' => 'sn_other']; }
     $map = []; $used = [];
     foreach ($items as $it) {
       $a = $d($it['sn'] ?? ''); if (strlen($a) < 5) return ['ok' => false, 'map' => [], 'why' => 'no_sn'];
-      $hit = array_values(array_filter($vs, fn($v) => !isset($used[$v['name']]) && ($b = $d($v['sn'])) !== '' && strlen($b) >= 5 && (str_ends_with($a, $b) || str_ends_with($b, $a))));
+      $hit = array_values(array_filter($vs, fn($v) => !isset($used[$v['key'] ?? $v['name']]) && ($b = $d($v['sn'])) !== '' && strlen($b) >= 5 && (str_ends_with($a, $b) || str_ends_with($b, $a))));
       if (count($hit) !== 1) return ['ok' => false, 'map' => [], 'why' => $hit ? 'sn_twice' : 'sn_none'];
-      $used[$hit[0]['name']] = 1; $map[$hit[0]['name']] = (string)$it['value'];
+      $k = $hit[0]['key'] ?? $hit[0]['name']; $used[$k] = 1; $map[$k] = (string)$it['value'];
     }
     return ['ok' => true, 'map' => $map, 'why' => null];
   }
@@ -1196,40 +1268,52 @@ final class HtmCab {
     if (!$h['found']) throw new CabErr('hot_none');
     if (!$h['open']) throw new CabErr('closed', (string)$h['closed']);
     $pl = self::hotPlan($h, $items); if (!$pl['ok']) { $this->log['hot'] = $pl['why']; throw new CabErr('form_changed', 'hot ' . $pl['why']); }
-    $pairs = []; $btn = false;
-    foreach ($h['fields'] as $f) {
-      $nm = $f['name'];
-      if ($nm === $h['date']) $pairs[] = [$nm, self::dmy($date)];
-      elseif (isset($pl['map'][$nm])) $pairs[] = [$nm, $pl['map'][$nm]];
-      elseif ($f['type'] === 'hidden') $pairs[] = [$nm, $f['value']];
-      elseif (in_array($f['type'], ['submit', 'button'], true)) { if (!$btn) $pairs[] = [$nm, $f['value']]; $btn = true; }
-      elseif ($f['type'] === 'tel' || preg_match('/phone|tel/i', $nm)) $pairs[] = [$nm, self::phoneFor((string)($contact['phone'] ?? ''), (string)($f['ph'] ?? ''))];
-      elseif ($f['type'] === 'email' || preg_match('/e-?mail/i', $nm)) $pairs[] = [$nm, (string)($contact['email'] ?? '')];
-      elseif (in_array($f['type'], ['checkbox', 'radio'], true)) continue;
-      else $pairs[] = [$nm, $f['value']];   // інший водомір без наших показань, примітка — як на сторінці
+    $forms = $h['forms'] ?: [['fields' => $h['fields'], 'date' => $h['date'], 'vals' => $h['vals'], 'action' => $h['action'], 'html' => null]];
+    $okm = []; $errm = [];
+    foreach ($forms as $fi => $fm) {
+      $mine = []; foreach ($fm['vals'] as $v) { $k = $v['key'] ?? $v['name']; if (isset($pl['map'][$k])) $mine[$v['name']] = $pl['map'][$k]; }
+      if (!$mine) continue;   // форма іншого водоміра — не чіпаємо
+      if ($fm['date'] === null) throw new CabErr('closed', (string)$h['closed']);
+      $pairs = []; $btn = false;
+      foreach ($fm['fields'] as $f) {
+        $nm = $f['name'];
+        if ($nm === $fm['date']) $pairs[] = [$nm, self::dmy($date)];
+        elseif (isset($mine[$nm])) $pairs[] = [$nm, $mine[$nm]];
+        elseif ($f['type'] === 'hidden') $pairs[] = [$nm, $f['value']];
+        elseif (in_array($f['type'], ['submit', 'button'], true)) { if (!$btn) $pairs[] = [$nm, $f['value']]; $btn = true; }
+        elseif ($f['type'] === 'tel' || preg_match('/phone|tel/i', $nm)) $pairs[] = [$nm, self::phoneFor((string)($contact['phone'] ?? ''), (string)($f['ph'] ?? ''))];
+        elseif ($f['type'] === 'email' || preg_match('/e-?mail/i', $nm)) $pairs[] = [$nm, (string)($contact['email'] ?? '')];
+        elseif (in_array($f['type'], ['checkbox', 'radio'], true)) continue;
+        else $pairs[] = [$nm, $f['value']];   // інший водомір без наших показань, примітка — як на сторінці
+      }
+      $was = self::msgs(CabWeb::dom((string)($fm['html'] ?? $h['html'])));
+      $r = $this->post((string)$fm['action'], $pairs);
+      $m = self::msgs(CabWeb::dom($r['body'])); foreach (['err', 'ok'] as $k) $m[$k] = array_values(array_diff($m[$k], $was[$k]));
+      $okm = array_merge($okm, $m['ok']); $errm = array_merge($errm, $m['err']);
     }
-    $was = self::msgs(CabWeb::dom((string)$h['html']));
-    $r = $this->post((string)$h['action'], $pairs);
-    $m = self::msgs(CabWeb::dom($r['body'])); foreach (['err', 'ok'] as $k) $m[$k] = array_values(array_diff($m[$k], $was[$k]));
     $after = $this->hot($acc, $sur);
     $row = self::findHot($after['journal'], $date, array_values($pl['map']));
-    if (!$row && $m['err']) throw new CabErr('form_error', implode(' ', array_slice($m['err'], 0, 2)));
-    if (!$row) { $this->log['unseen'] = true; return ['status' => 'pending', 'text' => '', 'reason' => null, 'flash' => implode(' ', array_slice($m['ok'], 0, 1)), 'unseen' => true]; }
-    return ['status' => $row['status'], 'text' => $row['text'], 'reason' => $row['reason'] ?? null, 'flash' => implode(' ', array_slice($m['ok'], 0, 1))];
+    if (!$row && $errm) throw new CabErr('form_error', implode(' ', array_slice($errm, 0, 2)));
+    if (!$row) { $this->log['unseen'] = true; return ['status' => 'pending', 'text' => '', 'reason' => null, 'flash' => implode(' ', array_slice($okm, 0, 1)), 'unseen' => true]; }
+    return ['status' => $row['status'], 'text' => $row['text'], 'reason' => $row['reason'] ?? null, 'flash' => implode(' ', array_slice($okm, 0, 1))];
   }
   /** Рядок журналу гарячої за датою, де є всі наші значення. */
   public static function findHot(array $journal, string $date, array $values): ?array {
-    foreach ($journal as $j) {
-      if (self::dmy(trim((string)$j['date'])) !== self::dmy(trim($date))) continue;
-      $all = true; foreach ($values as $v) { $n = self::num((string)$v); $hit = false; foreach ((array)$j['vals'] as $x) if ($n !== null && abs((float)$x - $n) < 0.0005) $hit = true; if (!$hit) $all = false; }
-      if ($all) return $j;
-    }
-    return null;
+    $rows = array_values(array_filter($journal, fn($j) => self::dmy(trim((string)$j['date'])) === self::dmy(trim($date))));
+    $has = function (array $rs, $v) { $n = self::num((string)$v); foreach ($rs as $j) foreach ((array)$j['vals'] as $x) if ($n !== null && abs((float)$x - $n) < 0.0005) return $j; return null; };
+    foreach ($rows as $j) { $all = true; foreach ($values as $v) if (!$has([$j], $v)) $all = false; if ($all) return $j; }
+    // 198-а: форма на кожен водомір — значення в різних рядках того ж дня
+    $hit = []; foreach ($values as $v) { $j = $has($rows, $v); if (!$j) return null; $hit[] = $j; }
+    if (!$hit) return null;
+    $st = array_column($hit, 'status'); $bad = array_values(array_filter($hit, fn($j) => $j['status'] === 'rejected'));
+    return ['date' => $hit[0]['date'], 'vals' => array_merge(...array_map(fn($j) => (array)$j['vals'], $hit)), 'status' => $bad ? 'rejected' : (count(array_unique($st)) === 1 ? $st[0] : 'pending'),
+      'text' => $bad ? $bad[0]['text'] : $hit[0]['text']] + ($bad && isset($bad[0]['reason']) ? ['reason' => $bad[0]['reason']] : []);
   }
   /** Як побачили сторінку гарячої — без значень і особистих даних: для журналу й /api/health (поки живої сторінки не бачили). */
   public static function hotShape(array $h): array {
     return ['found' => $h['found'], 'why' => $h['why'], 'path' => $h['url'] ? HtmSvc::path((string)parse_url((string)$h['url'], PHP_URL_PATH)) : null, 'open' => $h['open'], 'closed' => $h['closed'] ? CabWeb::mask((string)$h['closed'], 120) : null,
       'date' => $h['date'] !== null, 'n' => count($h['vals']), 'sn' => count(array_filter($h['vals'], fn($v) => $v['sn'] !== '')),
-      'fields' => array_slice(array_map(fn($f) => ['n' => $f['name'], 't' => $f['type'], 'l' => CabWeb::mask((string)$f['lbl'], 60)], $h['fields']), 0, 20), 'journal' => count($h['journal'])];
+      'fields' => array_slice(array_map(fn($f) => ['n' => $f['name'], 't' => $f['type'], 'l' => CabWeb::mask((string)$f['lbl'], 60)], $h['fields']), 0, 20), 'journal' => count($h['journal']),
+      'forms' => count($h['forms'] ?? []), 'say' => isset($h['say']) && $h['say'] !== null ? CabWeb::mask((string)$h['say'], 160) : null, 'look' => $h['look'] ?? null];
   }
 }
