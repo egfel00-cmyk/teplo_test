@@ -308,6 +308,9 @@ ok('вхід квартири: окремий рядок hp1 з extra.place, о�
   && (string)(json_decode((string)(Db::one("SELECT extra FROM cab_creds WHERE prov = 'hp1' AND user_id = ?", [$uid])['extra'] ?? ''), true)['place'] ?? '') === 'pB'
   && $r->body['connected'] === $main0['connected'] && $r->body['login'] === $main0['login'], $r->body);
 ok('credFor: квартира зі своїм входом — він; інша — основний', HtmSvc::credFor($uid, 'pB', '1000000061') === ['u' => $uid, 'p' => 'hp1'] && HtmSvc::credFor($uid, 'p1', '1000000061') === ['u' => $uid, 'p' => 'htm']);
+// 199-а: LOOK_V 12 — огляд cron читає й гарячу входом квартири (hp1) учётки адміна; знайдена раніше сторінка не затирається «не знайшли»
+@unlink(HtmSvc::lookFile()); $lk3 = HtmSvc::lookAdmins(); $hh3 = HtmSvc::summary()['hot'] ?? [];
+ok('199: cron огляд — і вхід квартири (hp ok), у журналі pv: place або знайдена раніше', in_array('hp ok', (array)$lk3, true) && ($hh3['op'] ?? '') === 'hotlook' && in_array($hh3['pv'] ?? '', ['place', 'main'], true), [$lk3, $hh3]);
 $r = $b->req('POST', '/api/cab/htm/connect', ['email' => 'test@stand.local', 'password' => 'stand-pass-123', 'consent' => true, 'place' => 'pB']);
 ok('…підключили ту саму квартиру вдруге — той самий рядок (не hp2), телефон лишився', $r->status === 200 && (int)Db::one("SELECT COUNT(*) AS c FROM cab_creds WHERE prov LIKE 'hp%' AND user_id = ?", [$uid])['c'] === 1 && ($r->body['places']['pB']['phone'] ?? '') === '+380501112233', $r->body['places'] ?? null);
 $r = $b->req('POST', '/api/cab/htm/send', ['rid' => 'q1', 'place' => 'pB', 'vals' => ['date' => '21.11.2026', 'energy' => '15.300', 'volume' => '2341', 'hours' => '35200', 'errHours' => '153'] + $V, 'lang' => 'uk']);

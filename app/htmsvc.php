@@ -360,7 +360,7 @@ final class HtmSvc {
   /** «Перевірити» без кнопки: владелец неделю не нажимал (06.11 17:26 — последний раз, а окно дат, плашки и журнал нужны до первого живого внесения).
    *  Раз на LOOK_V (сайт не ответил — ещё до 3 раз, через 10 мин) сервер сам читает кабинеты ХТМ УЧЁТОК АДМИНА (config.php → admins), как VkStatus::recheck
    *  у Водоканала: только чтение, ничего не вносит; рахунок — первый из кабинета. Итог — /api/health → htmcab.seen (by: cron) и htmcab.look. → итоги или null. */
-  const LOOK_V = 11;   // 11: розділ гарячої води всіх рахунків учётки — будова сторінки (look) без особистого (199-а)   // 2: осмотр кабинета — где квитанция (explore), 07.11.2026; 3: + «Довідки щодо нарахувань» (spravka, sprvds) — есть ли прошлые рахунки; 4: + структура «Довідки по теплу» (08.11);
+  const LOOK_V = 12;   // 11: розділ гарячої води всіх рахунків учётки — будова сторінки (look) без особистого (199-а); 12: і входи ХТМ квартир (hp<N>) учёток адміна   // 2: осмотр кабинета — где квитанция (explore), 07.11.2026; 3: + «Довідки щодо нарахувань» (spravka, sprvds) — есть ли прошлые рахунки; 4: + структура «Довідки по теплу» (08.11);
                       // 5: + журнал квартирного лічильника (viewall) к довідке — формула «витрати по квартирі» (08.11, 59-я сессия)
                       // 6: + архив рахунків — адрес рахунку за прошлый месяц и строки «Довідок щодо нарахувань» масками (09.11, 82-я)
                       // 7: довідка — <pre> с таблицей внутри (на 6 вышла одной строкой): строки по br/tr; до 90 строк по 160 знаков
@@ -369,14 +369,14 @@ final class HtmSvc {
                       // 8: довідка — таблиця з фіксованою шириною: пробіли зберігаємо (колонки), шапка таблиці (рядки з «|») — слова як є (не особисті), цифри → #
   /** LOOK_V 11: сторінка гарячої води кожного рахунку кабінету (до 4) — лише читання. У журнал — будова найзмістовнішої (знайдена, з формами чи з look) і коротко решта;
    *  info.hot[рахунок] — як після «Перевірити». → 'ok' | код збою. */
-  private static function hotScan(int $uid, string $want): string {
-    [$cab] = self::enter($uid, $want, 'hotlook');
-    $accs = array_slice((array)(self::js((string)(self::creds($uid)['info'] ?? ''))['accounts'] ?? []), 0, 4); $all = []; $best = null; $bs = -1;
+  private static function hotScan(int $uid, string $want, string $pv = self::PROV): string {
+    [$cab] = self::enter($uid, $want, 'hotlook', $pv);
+    $accs = array_slice((array)(self::js((string)(self::creds($uid, $pv)['info'] ?? ''))['accounts'] ?? []), 0, 4); $all = []; $best = null; $bs = -1;
     try {
       foreach ($accs as $a) {
         if (empty($a['acc'])) continue;
         try { $hp = $cab->hot((string)$a['acc'], (string)($a['sur'] ?? ''), true); } catch (CabErr $e) { if ($e->err === 'captcha') throw $e; $all[] = ['err' => $e->err]; continue; }
-        self::hotMemo($uid, (string)$a['acc'], $hp);
+        self::hotMemo($uid, (string)$a['acc'], $hp, $pv);
         $sh = HtmCab::hotShape($hp); $all[] = array_intersect_key($sh, ['found' => 1, 'why' => 1, 'open' => 1, 'n' => 1, 'sn' => 1, 'forms' => 1, 'journal' => 1]);
         $sc = ($sh['found'] ? 4 : 0) + ($sh['forms'] ? 2 : 0) + ($sh['n'] ? 1 : 0) + ($sh['journal'] ? 1 : 0);
         if ($sc > $bs) { $bs = $sc; $best = $sh; }
@@ -384,7 +384,7 @@ final class HtmSvc {
     }
     catch (CabErr $e) { self::diag(['op' => 'hotlook', 'user' => $uid, 'result' => $e->err, 'steps' => $cab->w->steps]); return $e->err; }
     finally { $cab->logout(); }
-    self::diag(['op' => 'hotlook', 'user' => $uid, 'result' => 'ok', 'hot' => ($best ?? ['found' => false, 'why' => 'no_accs']) + ['accs' => $all], 'steps' => $cab->w->steps]);
+    self::diag(['op' => 'hotlook', 'user' => $uid, 'result' => 'ok', 'hot' => ($best ?? ['found' => false, 'why' => 'no_accs']) + ['accs' => $all, 'pv' => $pv === self::PROV ? 'main' : 'place'], 'steps' => $cab->w->steps]);
     return 'ok';
   }
   /** LOOK_V 6: есть ли в кабинете прошлые рахунки (HtmCab::archive) — отдельным входом, только чтение. В журнал — без цифр и людей:
@@ -433,6 +433,13 @@ final class HtmSvc {
       if (end($res) === 'ok') { try { $res[] = 'arch ' . self::archiveLook((int)$c['user_id'], $acc); } catch (HttpError $e) { $res[] = 'arch ' . $e->err; } }
       // 11: розділ гарячої по всіх рахунках учётки (до 4) — будова сторінки без особистого (живої відправки після 198-ї ще не було)
       if ($ok) { try { $res[] = 'hot ' . self::hotScan((int)$c['user_id'], $acc); } catch (HttpError $e) { $res[] = 'hot ' . $e->err; } }
+    }
+    // 12: входи ХТМ квартир (hp<N>) учёток адміна — там і є гаряча (бій 29.11: /cabinet/hotwater/… відкрилась входом квартири, в основному кабінеті посилання немає)
+    $np = 0;
+    foreach (Db::q("SELECT c.user_id, c.prov, c.info, u.email FROM cab_creds c JOIN users u ON u.id = c.user_id WHERE c.prov LIKE 'hp%' AND c.state <> 'bad_login' ORDER BY c.user_id, c.prov")->fetchAll() as $c) {
+      if ($np >= 3 || !Admin::is(['id' => (int)$c['user_id'], 'email' => $c['email']])) continue; $np++;
+      $acc = (string)(self::js($c['info'])['accounts'][0]['acc'] ?? '');
+      try { $res[] = 'hp ' . self::hotScan((int)$c['user_id'], $acc, (string)$c['prov']); } catch (HttpError $e) { $res[] = 'hp ' . $e->err; }
     }
     $same = (int)($j['v'] ?? 0) === self::LOOK_V;
     $j = ['v' => self::LOOK_V, 'at' => $now, 'res' => $res, 'tries' => ($same ? (int)($j['tries'] ?? 0) : 0) + 1];
@@ -898,7 +905,8 @@ final class HtmSvc {
     $n = []; $last = null; $form = null; $seen = null; $lastSend = null; $lastErr = null; $explore = null; $archive = null; $hot = null;
     foreach (self::log() as $e) {
       // 178-а: як робот побачив розділ гарячої води (є/немає, поля, № у рядках) — без значень; живої сторінки ще не бачили
-      if (!empty($e['hot'])) $hot = ['at' => gmdate('c', (int)$e['at']), 'op' => $e['op'] ?? null, 'result' => $e['result'] ?? null, 'why' => $e['why'] ?? null] + (array)$e['hot'];
+      // 199-а: огляд cron, що сторінки не знайшов, не затирає знайдену раніше
+      if (!empty($e['hot']) && !(($e['op'] ?? '') === 'hotlook' && empty($e['hot']['found']) && !empty($hot['found']))) $hot = ['at' => gmdate('c', (int)$e['at']), 'op' => $e['op'] ?? null, 'result' => $e['result'] ?? null, 'why' => $e['why'] ?? null] + (array)$e['hot'];
       // архив рахунків (LOOK_V 6): варианты адреса рахунку за прошлый месяц и строки довідок масками
       if (($e['op'] ?? '') === 'archive') $archive = ['at' => gmdate('c', (int)$e['at']), 'result' => $e['result'] ?? null] + (array)($e['archive'] ?? []) + (($e['result'] ?? '') !== 'ok' ? ['steps' => array_slice((array)($e['steps'] ?? []), -6)] : []);
       // осмотр кабинета: страницы (пути без рахунку, ссылки, рамки, заголовки таблиц), похожая на квитанцию ссылка и что по ней пришло — без цифр и прізвищ
