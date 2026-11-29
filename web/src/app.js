@@ -484,7 +484,7 @@
     pkInit(); bySeen();   // прийшле з іншого пристрою чи від іншого учасника — не «своя зміна»: мітки полів і «хто вніс» не ставимо
     lastSig = window.TeploSync.sig(window.TeploSync.payload(S)); persist();
     // кнопка з нагадування відкрилась до входу — тепер квартири є: у потрібну квартиру й лічильник
-    if (DEEP && S.onboarded) { var dp = DEEP; DEEP = null; deepLink(dp.g, dp.pid, dp.q); }
+    if (DEEP && S.onboarded) { var dp = DEEP; DEEP = null; deepLink(dp.g, dp.pid, dp.q, dp.wk); }
     safeRender();
     if (GASMV) { GASMV = false; save(); }
     if (window.TEPLO_API) vkbToast(vkb0);
@@ -1579,23 +1579,11 @@
       '</div>' + addrFieldsFor('hpa-' + id, p, false) + (GPV_ON && afKh(p) ? '<p class="small muted hp-addr-gpv">' + esc(t('hp_addr_gpv')) + '</p>' : '') +
       '<div class="row-actions"><button type="button" class="btn sec" data-act="hp-cancel">' + esc(t('cancel')) + '</button><button type="submit" class="btn" data-key="hp-save">' + esc(t('save')) + '</button></div></form>';
   }
-  /** Шапка квартири в списку: рядок на кожен вид лічильників — значок, назва, що робити й до коли (спершу термінове).
-   *  Без «Найближчий термін — …» і переліку через крапку: людина одразу бачить, ЩО і ДО КОЛИ передати. */
-  /** Строк показуємо лише за 4 дні до кінця (владелец 05.11: інакше перевантаження). null — не показувати. */
+  /** Строк показуємо лише за 4 дні до кінця (владелец 05.11: інакше перевантаження). null — не показувати.
+   *  197-а (власник 29.11): рядків строків у шапці квартири на головній більше немає — строк і так видно смужкою на картці лічильника,
+   *  а нагадування приходить у Telegram з кнопкою «Передати показання». Не повертати. */
   var DUE_SOON = 4;
   function dueSoon(r) { if (!r || r.off || r.tone === 'ok' || !r.due) return null; var n = R.daysBetween(today(), r.due); return n <= DUE_SOON ? n : null; }
-  function pstRows(p) {
-    var ps = placeStatus(p.id), td = today();
-    var soon = ps.rows.filter(function (r) { return dueSoon(r) !== null; }).sort(function (a, b) { return String(a.due).localeCompare(String(b.due)); });
-    if (!soon.length) return '';
-    // тихо, одним-двома рядками під адресою: що й до коли — без переліку всіх лічильників
-    return '<span class="pnote" data-key="pst-' + esc(p.id) + '">' + soon.map(function (r) {
-      var n = R.daysBetween(td, r.due), when = n <= 0 ? t('pn_today') : n === 1 ? t('pn_tmr') : t('pn_until', { d: fmtDate(r.due), n: n });
-      // вивіз сміття — «сплатити за жовтень», строк минув — «не сплачено за жовтень»
-      var txt = r.pay ? (n < 0 ? t('pn_pay_late', { k: r.title, m: monthLabel(r.ym) }) : t('pn_pay', { k: r.title, m: monthLabel(r.ym), w: when })) : t(r.ready ? 'pn_ready' : 'pn_send', { k: r.title, w: when });
-      return '<span class="pn-row k-' + r.kind + (n <= 1 ? ' hot' : '') + '" data-key="pst-' + esc(p.id) + '-' + r.kind + '">' + ico(KINDS[r.kind].icon, 16, KINDS[r.kind].cls) + '<span>' + esc(txt) + '</span></span>';
-    }).join('') + '</span>';
-  }
   function hpOpen(p) { var o = S.homeOpen || {}; return o[p.id] !== undefined ? !!o[p.id] : p.id === S.placeId; }
   function homePlaces() {
     var ps = places();
@@ -1615,7 +1603,6 @@
       });
     }
     return '<div class="hp-list" data-key="home-places">' + ps.map(function (p) {
-      var due = pstRows(p);
       var open = hpOpen(p);   // до withPlace: там S.placeId — эта квартира
       return withPlace(p.id, function () {
         var cards = homeCards();
@@ -1624,7 +1611,7 @@
             // 165-я: аватар квартири (її колір + значок) і значки її лічильників — показує лише світла C2 (styles.css), в інших темах приховані
             '<span class="pacc-av" aria-hidden="true">' + (picon(p, 28) || ico('home', 26)) + '</span><span class="pacc-t"><b>' + (p.icon && PICONS[p.icon] ? '' : '<i class="pdot" aria-hidden="true"></i>') + esc(placeLabel(p)) + shTag(p) + '</b>' + (p.address ? '<span class="pacc-addr">' + esc(addrShort(p.address)) + '</span>' : '') +
             '<span class="pacc-kk" aria-hidden="true">' + placeKindList(p).map(function (k) { return ico(KINDS[k].icon, 18, KINDS[k].cls); }).join('') + '</span></span>' +
-            ico('chev', 22, 'pacc-chev') + due + '</summary><div class="pacc-body">' +
+            ico('chev', 22, 'pacc-chev') + '</summary><div class="pacc-body">' +
           (HP_EDIT === p.id ? hpEditForm(p) : '') + moLine(p) + tarLine(p) +
           // назва, адреса, рахунки, постачальники, додати й прибрати лічильник — усе на екрані квартири; тут лише вхід туди, під лічильниками
           '<div class="ucards">' + cards.join('') + placeTile(p, !cards.length) + '</div>' +
@@ -12409,8 +12396,8 @@
   })();
   if (tw && tw.initData) { try { tw.ready(); tw.expand(); applyTheme(); if (tw.onEvent) tw.onEvent('themeChanged', function () { applyTheme(); safeRender(); }); } catch (e) { /* старый клиент */ } }
   if (window.TEPLO_API && window.TeploVision) window.TeploVision.initServer({}, false);
-  // кнопка из напоминания бота: ?go=wnew — ввод воды, ?go=heat — тепло
-  function deepLink(g, pid, q) {
+  // кнопка из напоминания бота: ?go=wnew — ввод воды (&k=hot|cold — какой вид первым), ?go=enew / gnew — свет / газ, ?go=hnew — показания тепла (мастер), ?go=heat — страница тепла
+  function deepLink(g, pid, q, wk) {
     // напоминание про конкретную квартиру — сразу в неё
     if (pid && place(pid)) { switchPlace(pid); WX.key = ''; }
     // графік відключень з ранкового повідомлення: сторінка світла квартири з розгорнутим блоком (без електролічильника — екран квартири)
@@ -12418,20 +12405,22 @@
       if (gpl) { if (gpl.id !== S.placeId) { switchPlace(gpl.id); WX.key = ''; } GPV_OPEN[gpl.id] = true; SCROLL_TO = 'gpv-' + gpl.id; g = smeters('elec').length ? 'elec' : 'place-' + gpl.id; } }
     // вивіз сміття (нагадування 10-го): сторінка вивозу квартири (115-а; вимкнений — екран квартири)
     if (g === 'waste') { var wpl = (pid && place(pid)) || place(); if (wpl && wpl.id !== S.placeId) { switchPlace(wpl.id); WX.key = ''; } g = wpl && wpl.waste && wpl.waste.on ? 'waste' : wpl ? 'place-' + wpl.id : 'home'; }
+    // 197-а: «Передати показання» з нагадування тепла — одразу майстер показань (як «+» на картці); лічильника ще немає (дані не прийшли) — сторінка тепла
+    if (g === 'hnew') { if (S.onboarded && S.meter) { newDraft(); g = 'step-0'; } else g = 'heat'; }
     try { history.replaceState(null, '', location.pathname + q + '#' + g); } catch (e) { location.hash = g; }
-    if (g === 'wnew') WN = wnFresh(wmeters('hot').length ? 'hot' : 'cold');
+    if (g === 'wnew') WN = wnFresh(wk && wmeters(wk).length ? wk : wmeters('hot').length ? 'hot' : 'cold');
     if (g === 'enew' || g === 'gnew') EN = enFresh(g === 'gnew' ? 'gas' : 'elec');
   }
   var DEEP = null, TGS = '';
   (function () {
     if (/[?&]fb=1(?=&|$)/.test(location.search)) setTimeout(function () { FB.open = true; render(true); }, 300);   // «Написати ще» під карткою відповіді на відгук (121-а)
-    var g = (location.search.match(/[?&]go=(wnew|heat|enew|elec|gnew|gas|home|places|water-cold|water-hot|gpv|waste)(?=&|$)/) || [])[1]; if (!g) return;
-    var pid = (location.search.match(/[?&]place=([\w-]+)(?=&|$)/) || [])[1];
-    var q = location.search.replace(/([?&])(go|place)=[\w-]+(?=&|$)/g, '$1').replace(/&{2,}/g, '&').replace(/\?&/, '?').replace(/[?&]$/, '');
-    deepLink(g, pid, q);
+    var g = (location.search.match(/[?&]go=(wnew|heat|hnew|enew|elec|gnew|gas|home|places|water-cold|water-hot|gpv|waste)(?=&|$)/) || [])[1]; if (!g) return;
+    var pid = (location.search.match(/[?&]place=([\w-]+)(?=&|$)/) || [])[1], wk = (location.search.match(/[?&]k=(hot|cold)(?=&|$)/) || [])[1];
+    var q = location.search.replace(/([?&])(go|place|k)=[\w-]+(?=&|$)/g, '$1').replace(/&{2,}/g, '&').replace(/\?&/, '?').replace(/[?&]$/, '');
+    deepLink(g, pid, q, wk);
     // у цьому вікні ще немає квартир (вхід через Telegram триває) — повторимо, коли дані прийдуть із сервера
     var tw2 = window.Telegram && window.Telegram.WebApp;
-    if (!S.onboarded || (pid && !place(pid))) if (tw2 && tw2.initData) DEEP = { g: g, pid: pid, q: q };
+    if (!S.onboarded || (pid && !place(pid))) if (tw2 && tw2.initData) DEEP = { g: g, pid: pid, q: q, wk: wk };
   })();
   if (!pqRestore()) render();
   PHS.restore().then(function (ok) { if (ok && routeName() === 'photo') safeRender(); });

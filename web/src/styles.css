@@ -1371,7 +1371,7 @@ summary:focus-visible { outline: 3px solid var(--c-info); outline-offset: 2px; b
 .pacc > summary.has-ic > .pacc-ic { grid-column: 1; grid-row: 1; align-self: center; display: grid; place-items: center; width: 48px; height: 48px; }
 .pacc > summary.has-ic > .pacc-t { grid-column: 2; grid-row: 1; }
 .pacc > summary.has-ic .pacc-chev { grid-column: 3; }
-.pacc > summary.has-ic > .pst, .pacc > summary.has-ic > .pst-none, .pacc > summary.has-ic > .pnote { grid-column: 1 / -1; }
+.pacc > summary.has-ic > .pst, .pacc > summary.has-ic > .pst-none { grid-column: 1 / -1; }
 /* вибір значка: плитки 52 px, обрана — рамкою кольору тексту, як кольори */
 fieldset.pv-icons { min-width: 0; max-width: 100%; }   /* fieldset тягнеться під min-content сітки — на 320–360 px розпирало розкривашку */
 .picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 8px; }   /* не сітка auto-fill: її min-content рахувався від max-width і розпирав розкривашку на 320–360 px */
@@ -1400,11 +1400,6 @@ fieldset.pv-icons { min-width: 0; max-width: 100%; }   /* fieldset тягнет�
 .bot-how .dm-t { margin: 0 0 6px; color: var(--c-ink); font-weight: 600; }
 .bot-how ol { margin: 0; padding-left: 1.4em; display: grid; gap: 6px; line-height: 1.45; }
 
-/* срок — тихой строкой под адресом (только за 4 дня до конца) */
-.pnote { grid-column: 1 / -1; display: grid; gap: 4px; margin-top: 8px; }
-.pn-row { display: flex; align-items: flex-start; gap: 6px; font-size: var(--fs-s); line-height: 1.4; color: var(--c-ink-2); }
-.pn-row > .ico { flex: none; margin-top: 2px; }
-.pn-row.hot { color: var(--c-warn); font-weight: 600; }
 /* «Ціна» в налаштуваннях лічильника */
 .mp { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--c-line); }
 .mp-h { margin: 0 0 8px; font-size: 16px; font-weight: 600; }
@@ -1914,13 +1909,6 @@ details.wacc.wacc-btn[open] > summary { border-bottom-color: var(--bt-line); }
   .place-bar { background: color-mix(in srgb, var(--pc) 13%, var(--c-surface)); border-color: color-mix(in srgb, var(--pc) 32%, var(--c-line)); }
   :root[data-theme="dark"] .pacc > summary, :root[data-theme="dark"] .place-bar { background: color-mix(in srgb, var(--pc) 15%, var(--c-surface)); }
   @media (hover: hover) { :root[data-theme="dark"] .pacc > summary:hover { background: color-mix(in srgb, var(--pc) 21%, var(--c-surface)); } }
-  /* строки сроков в шапке квартиры: вид счётчика — своим тоном (тот же значок и цвет, что на его табло) */
-  .pn-row { --kc: var(--c-ink-2); justify-self: start; align-items: center; padding: 4px 12px 4px 8px; border-radius: 10px; color: var(--c-ink);
-    background: color-mix(in srgb, var(--kc) 12%, var(--c-surface)); border: 1px solid color-mix(in srgb, var(--kc) 30%, transparent); }
-  .pn-row > .ico { margin-top: 0; }
-  .pn-row.k-heat, .pn-row.k-hot { --kc: var(--c-supply); } .pn-row.k-cold { --kc: var(--c-return); }
-  .pn-row.k-elec { --kc: var(--c-elec); } .pn-row.k-gas { --kc: var(--c-gas); }
-  .pn-row.hot { color: var(--c-warn-ink); }
 }
 /* «Куди передати» — как «Історія» и «Налаштування показань» (владелец 07.11): значок и заголовок слева, шеврон справа, плашки 32 px на одной линии */
 details.wacc.wacc-btn > summary { justify-content: flex-start; gap: 10px; padding: 0 16px; }
@@ -2772,9 +2760,7 @@ h1 { font-size: 28px; letter-spacing: -.02em; line-height: 32px; }   /* 164-я: 
 :root:root:not([data-theme="dark"]) .place-bar { border-color: var(--gl-line); }
 :root:root:not([data-theme="dark"]) .pacc[open] > summary { border-bottom-color: var(--c-line); }
 @media (hover: hover) { :root:root:not([data-theme="dark"]) .pacc > summary:hover { background: var(--c-surface-2); } }
-/* рядки строків у шапці квартири й рядки лічильників на екрані квартири — без пастелі: сіра підкладка, значок кольором виду */
-:root:root:not([data-theme="dark"]) .pn-row { background: var(--c-surface-2); border-color: var(--c-line); }
-:root:root:not([data-theme="dark"]) .pn-row > .ico { color: var(--kc); }
+/* рядки лічильників на екрані квартири — без пастелі */
 :root:root:not([data-theme="dark"]) .mrow[class*="mk-"] { background: var(--c-surface); border-color: var(--gl-line); }
 /* плитки значків — трохи насиченіші, щоб не губились на білому */
 :root:root:not([data-theme="dark"]) .ios-row .ios-ico, :root:root:not([data-theme="dark"]) .acc-ways .acc-ico { background: color-mix(in srgb, currentColor 14%, transparent); }
@@ -2805,10 +2791,6 @@ h1 { font-size: 28px; letter-spacing: -.02em; line-height: 32px; }   /* 164-я: 
 :root:root[data-lskin]:not([data-theme="dark"]) .pacc > .acc-foot { background: transparent; padding: 4px 0 0; }
 :root:root[data-lskin]:not([data-theme="dark"]) .pacc-t b { font-size: var(--fs-xl); font-weight: 600; letter-spacing: -.015em; }
 :root:root[data-lskin]:not([data-theme="dark"]) .pacc-chev { background: var(--c-surface); border-color: var(--c-line); }
-/* рядки строків квартири — нейтральні; «час передати» — словом і значком кольору попередження */
-:root:root[data-lskin]:not([data-theme="dark"]) .pn-row { background: var(--c-surface); border-color: var(--c-line); color: var(--c-ink); }
-:root:root[data-lskin]:not([data-theme="dark"]) .pn-row.hot { color: var(--c-warn-ink); border-color: var(--c-warn-line); }
-:root:root[data-lskin]:not([data-theme="dark"]) .pn-row.hot > .ico { color: var(--c-warn); }
 /* інфо-плашка — поверхнею з рамкою кольору інфо (не пастель) */
 :root:root[data-lskin]:not([data-theme="dark"]) .banner:not(.warn):not(.bad):not(.ok) { background: var(--c-surface); border: 1.5px solid var(--c-info); }
 /* шапка квартири на сторінці лічильника */
@@ -2856,11 +2838,6 @@ h1 { font-size: 28px; letter-spacing: -.02em; line-height: 32px; }   /* 164-я: 
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc-kk .ico { flex: none; }
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc-kk .c-hot { color: var(--c-supply); } :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc-kk .c-cold { color: var(--c-return); }
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc > summary .pacc-chev { grid-column: 3; grid-row: 1; background: var(--c-surface-2); border-color: transparent; }
-:root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc > summary > .pnote { grid-column: 1 / -1; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--c-line); gap: 8px; }
-:root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc > summary .pn-row { background: transparent; border: 0; padding: 0; color: var(--c-ink); }
-:root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc > summary .pn-row > .ico { color: var(--kc); }
-:root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc > summary .pn-row.hot { color: var(--c-warn-ink); font-weight: 600; }
-:root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc > summary .pn-row.hot > .ico { color: var(--c-warn); }
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pacc > summary:focus-visible { outline: 3px solid var(--c-info); outline-offset: 2px; }
 /* шапка квартири на сторінці лічильника — біла, аватаром-крапкою кольору квартири */
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .place-bar b::before { width: 12px; height: 12px; }
@@ -2953,8 +2930,6 @@ h1 { font-size: 28px; letter-spacing: -.02em; line-height: 32px; }   /* 164-я: 
 :root:root[data-lskin="c"][data-lsk="3"]:not([data-theme="dark"]) .pacc-av { background: var(--c-surface); }
 :root:root[data-lskin="c"][data-lsk="3"]:not([data-theme="dark"]) .pacc-kk { display: none; }
 :root:root[data-lskin="c"][data-lsk="3"]:not([data-theme="dark"]) .pacc > summary .pacc-chev { background: var(--c-surface); }
-:root:root[data-lskin="c"][data-lsk="3"]:not([data-theme="dark"]) .pacc > summary > .pnote { border-top-color: color-mix(in srgb, var(--pc) 36%, transparent); }
-:root:root[data-lskin="c"][data-lsk="3"]:not([data-theme="dark"]) .pacc > summary .pn-row > .ico { display: none; }
 :root:root[data-lskin="c"][data-lsk="3"]:not([data-theme="dark"]) .pacc-addr { color: color-mix(in srgb, var(--pc) 30%, var(--c-ink-2)); }
 :root:root[data-lskin="c"][data-lsk="3"]:not([data-theme="dark"]) .place-bar { background: color-mix(in srgb, var(--pc) 26%, var(--c-surface)); border-color: color-mix(in srgb, var(--pc) 36%, transparent); }
 :root:root[data-lskin="c"][data-lsk="3"]:not([data-theme="dark"]) .place-bar .pb-all { background: var(--c-surface); }

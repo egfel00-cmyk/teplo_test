@@ -817,7 +817,7 @@ $lh = Reminders::placesDue($lvs, 'heatL26', '2026-11', '2026-11-26'); $lht = Rem
 ok('Львів: вода — «До 27 листопада — 4 дні», Львівводоканал, без «20-го» і бота Водоканалу; світло — «До 3 декабря — 4 дня», Львівенергозбут, без Харкова; тепло — «До 30 листопада», Львівтеплоенерго, одне число, кнопка тепла',
   ($lw[0]['kh'] ?? null) === false && ($lw[0]['e'] ?? '') === '2026-11-27' && str_contains($lwt, 'До 27 листопада — 4 дні') && str_contains($lwt, 'Львівводоканал') && !str_contains($lwt, '20-го') && !str_contains($lwt, 'бота Водоканалу')
   && str_contains($let, 'До 3 декабря — 4 дня') && str_contains($let, 'Львівенергозбут') && !str_contains($let, 'Харьков') && !str_contains($let, 'Харэнерго')
-  && str_contains($lht['text'], 'До 30 листопада — 4 дні') && str_contains($lht['text'], 'Львівтеплоенерго') && str_contains($lht['text'], 'одне число') && !str_contains($lht['text'], 'ХТМ') && str_ends_with($lht['url'], '?go=heat'), [$lw, $lwt, $let, $lht['text']]);
+  && str_contains($lht['text'], 'До 30 листопада — 4 дні') && str_contains($lht['text'], 'Львівтеплоенерго') && str_contains($lht['text'], 'одне число') && !str_contains($lht['text'], 'ХТМ') && str_ends_with($lht['url'], '?go=hnew'), [$lw, $lwt, $let, $lht['text']]);
 // 143-я: Київ — YASNO приймає з 30 до 3 числа: нагадування 30.11 (elecL30), не харківське elec1; застосунок бере те саме вікно (swin)
 $kys = ['places' => [['id' => 'k', 'address' => 'м. Київ, вул. Хрещатик, 1, кв. 1', 'city' => ['n' => 'Київ', 'r' => 'ky'], 'meters' => [['id' => 'e1', 'kind' => 'elec']]]]];
 $kyd = array_column(Reminders::localDue($kys, '2026-11-30'), 'kind'); $kyp = Reminders::placesDue($kys, 'elecL30', '2026-11', '2026-11-30');
@@ -839,9 +839,9 @@ $hw2 = $hw; $hw2['places'][0]['prov']['hot']['due'] = 'till'; $hw2['places'][0][
 $hw3 = $hw2; $hw3['water'][] = ['id' => 'w2', 'place' => 'main', 'date' => '2026-11-12', 'vals' => ['h1' => '13']];
 $hd = array_column(Reminders::localDue($hw2, '2026-11-21'), 'kind'); $hp = Reminders::placesDue($hw2, 'hotL21', '2026-11', '2026-11-21'); $ht = Reminders::text('hotL21', 'uk', $hp, '2026-11-21');
 $hwd = BotWidget::data('hotL21', '2026-11', 'uk', $hp, '2026-11-21');
-ok('гаряча — свій постачальник: без строку — hotL немає; запис лише гарячої — water16 усе одно (холодної немає); «до 25» — 21.11 hotL21 з назвою, кнопка «Внести воду»',
+ok('гаряча — свій постачальник: без строку — hotL немає; запис лише гарячої — water16 усе одно (холодної немає); «до 25» — 21.11 hotL21 з назвою, кнопка «Передати показання» → гаряча першою',
   !Reminders::localDue($hw, '2026-11-21') && Reminders::placesDue($hw, 'water16', '2026-11') && $hd === ['hotL21'] && !Reminders::placesDue($hw2, 'water16', '2026-11')
-  && str_contains($ht['text'], 'гарячої води') && str_contains($ht['text'], 'ОСББ «Бойлер»') && str_contains($ht['text'], 'До 25 листопада') && $ht['button'] === 'Внести воду' && str_contains($ht['url'], 'go=wnew')
+  && str_contains($ht['text'], 'гарячої води') && str_contains($ht['text'], 'ОСББ «Бойлер»') && str_contains($ht['text'], 'До 25 листопада') && $ht['button'] === 'Передати показання' && str_contains($ht['url'], 'go=wnew&k=hot')
   && !Reminders::placesDue($hw3, 'hotL21', '2026-11', '2026-11-21') && ($hwd['t'] ?? '') === 'Показання гарячої води' && ($hwd['e'] ?? '') === '2026-11-25', [$hd, $hp, $ht, $hwd]);
 $hw4 = $hw; unset($hw4['places'][0]['prov']); $hw4['water'] = [['id' => 'w1', 'place' => 'main', 'date' => '2026-11-05', 'vals' => ['h1' => '12']]];
 ok('гаряча без свого постачальника — як було: будь-який запис води місяця знімає water16', !Reminders::placesDue($hw4, 'water16', '2026-11') && !Reminders::localDue($hw4, '2026-11-21'));
@@ -962,19 +962,19 @@ ok('квартира выключена (remindOff) — про неё молчи
 $wm3 = $wm2; $wm3['places'][0]['remindOff'] = true;
 ok('обе выключены — не пишем вовсе', !Reminders::needs($wm3, 'water16', '2026-11'));
 $tx = Reminders::text('water16', 'uk', $pd);
-ok('текст: «Квартири: «Моя квартира», «Мамина»», кнопка в каждую (?go=wnew&place=…)', str_contains($tx['text'], 'Квартири: «Моя квартира», «Мамина»') && count($tx['buttons']) === 2
-  && str_ends_with($tx['buttons'][1][1], '?go=wnew&place=p2') && str_contains($tx['buttons'][1][0], 'Мамина'), $tx);
+ok('текст: «Квартири: «Моя квартира», «Мамина»», кнопка в каждую (?go=wnew&k=cold&place=…)', str_contains($tx['text'], 'Квартири: «Моя квартира», «Мамина»') && count($tx['buttons']) === 2
+  && str_ends_with($tx['buttons'][1][1], '?go=wnew&k=cold&place=p2') && $tx['buttons'][1][0] === 'Передати показання — Мамина', $tx);
 $tx1 = Reminders::text('heat21', 'ru', [['id' => 'p2', 'label' => 'Мамина', 'all' => 2]]);
-ok('одна из двух ждёт — «Квартира: «Мамина»», кнопка с place', str_contains($tx1['text'], 'Квартира: «Мамина»') && count($tx1['buttons']) === 1 && str_ends_with($tx1['url'], '?go=heat&place=p2'), $tx1);
+ok('одна из двух ждёт — «Квартира: «Мамина»», кнопка с place', str_contains($tx1['text'], 'Квартира: «Мамина»') && count($tx1['buttons']) === 1 && str_ends_with($tx1['url'], '?go=hnew&place=p2'), $tx1);
 $tx0 = Reminders::text('water16', 'uk', Reminders::placesDue($wst, 'water16', '2026-11'));
-ok('одна квартира — как раньше: без списка, кнопка без place', !str_contains($tx0['text'], 'Квартира') && count($tx0['buttons']) === 1 && str_ends_with($tx0['url'], '?go=wnew'), $tx0);
+ok('одна квартира — как раньше: без списка, кнопка без place', !str_contains($tx0['text'], 'Квартира') && count($tx0['buttons']) === 1 && str_ends_with($tx0['url'], '?go=wnew&k=cold') && $tx0['button'] === 'Передати показання', $tx0);
 $rm = new Browser('10.0.13.1'); $rm->req('POST', '/api/auth/telegram/webapp', ['initData' => initData($TOKEN, ['id' => 7777, 'first_name' => 'Нагадай'])]);
 $put = $rm->req('PUT', '/api/state', ['state' => $wst + ['remind' => ['lang' => 'ru']], 'baseVersion' => 0]);
 $sent = []; Telegram::$send = function ($m, $p, $tok = null) use (&$sent) { $sent[] = [$m, $p]; return ['ok' => true]; };
 $res = Reminders::run($kyiv('2026-11-16 10:17'));
 $mine = array_values(array_filter($sent, fn($x) => (string)$x[1]['chat_id'] === '7777'));
 ok('рассылка: человеку с водомерами — по-русски, кнопка открывает ввод воды', $put->status === 200 && count($mine) === 1 && str_contains($mine[0][1]['text'], 'Водоканал') && str_contains($mine[0][1]['text'], 'Настройках')
-  && ($mine[0][1]['reply_markup']['inline_keyboard'][0][0]['web_app']['url'] ?? '') === 'https://teplo.example/?go=wnew', $mine);
+  && ($mine[0][1]['reply_markup']['inline_keyboard'][0][0]['web_app']['url'] ?? '') === 'https://teplo.example/?go=wnew&k=cold', $mine);
 $n1 = count($sent); Reminders::run($kyiv('2026-11-16 11:17'));
 ok('через час — повторно не шлём', count($sent) === $n1);
 $rm2 = new Browser('10.0.13.2'); $rm2->req('POST', '/api/auth/telegram/webapp', ['initData' => initData($TOKEN, ['id' => 7788, 'first_name' => 'Дві'])]);
@@ -1002,7 +1002,7 @@ Cfg::set(['app_url' => '', 'bot_token' => $TOKEN, 'webhook_secret' => 'hook-secr
 $hookCalls = 0; Telegram::$send = function ($m, $p, $tok = null) use (&$sent, &$hookCalls) { if ($m === 'getWebhookInfo') { $hookCalls++; return ['ok' => true, 'result' => ['url' => 'https://pokabot.xyz/teplo_test/api/bot/webhook']]; } $sent[] = [$m, $p]; return ['ok' => true]; };
 ok('cron без app_url: адрес сайта — из вебхука бота (один запрос)', Cfg::appUrl() === 'https://pokabot.xyz/teplo_test/' && Cfg::appUrl() === 'https://pokabot.xyz/teplo_test/' && $hookCalls === 1 && Cfg::appUrlKnown(), Cfg::appUrl());
 $tx2 = Reminders::text('heat21', 'uk');
-ok('кнопка напоминания — на настоящий адрес, не localhost', $tx2['url'] === 'https://pokabot.xyz/teplo_test/?go=heat', $tx2['url']);
+ok('кнопка напоминания — на настоящий адрес, не localhost', $tx2['url'] === 'https://pokabot.xyz/teplo_test/?go=hnew', $tx2['url']);
 // 77-я: узнанный адрес хранится в SITE_DATA/cache/app_url — сбой getWebhookInfo (сеть, 5xx) кнопки не снимает
 ok('узнанный по вебхуку адрес записан в cache/app_url', @file_get_contents(Cfg::data() . '/cache/app_url') === 'https://pokabot.xyz/teplo_test/');
 Cfg::set(['app_url' => '', 'bot_token' => $TOKEN, 'webhook_secret' => 'hook-secret']);
@@ -1043,7 +1043,7 @@ ok('газ: кнопка ?go=gnew, до 27.11 — про SMS 4647', str_ends_wit
 $g12 = [Reminders::text('gas1', 'uk', [], '2026-12-01')['text'], Reminders::text('gas1', 'ru', [], '2026-12-01')['text']];
 ok('газ: с 28.11 (SMS 4647 закрыли) — без SMS, «Куб» и 0 800 303 104', !str_contains($g12[0] . $g12[1], '4647') && !str_contains($g12[0] . $g12[1], 'SMS') && str_contains($g12[0], '«Куб»') && str_contains($g12[1], '0 800 303 104'), $g12);
 $te = Reminders::text('elec1', 'uk', Reminders::placesDue($es, 'elec1', '2026-12'));
-ok('свет: текст про Харківобленерго, кнопка ?go=enew', str_contains($te['text'], 'Харківобленерго') && str_contains($te['url'], '?go=enew&place=main') && str_contains($te['button'], 'світло'), $te);
+ok('свет: текст про Харківобленерго, кнопка ?go=enew', str_contains($te['text'], 'Харківобленерго') && str_contains($te['url'], '?go=enew&place=main') && str_starts_with($te['button'], 'Передати показання'), $te);
 ok('ответы Telegram: 403 → blocked, нет чата → no_chat, сбой связи/429 → повторить', Reminders::status(['ok' => false, 'error_code' => 403, 'description' => 'Forbidden: bot was blocked by the user']) === 'blocked'
   && Reminders::status(['ok' => false, 'error_code' => 400, 'description' => 'Bad Request: chat not found']) === 'no_chat' && Reminders::status([]) === null && Reminders::status(['ok' => false, 'error_code' => 429]) === null);
 $pv = Reminders::preview('heat21', '2026-12'); $me7 = array_values(array_filter($pv, fn($x) => $x['lang'] === 'ru'));
