@@ -1117,7 +1117,7 @@ final class HtmCab {
    *  198-а (бій 29.11 21:30: `/cabinet/hotwater/{acc}/{sur}` 200, форми «немає»): форма з полями як у тепла (LastDtPok / LastValuePok) — теж наша, бо це сторінка гарячої
    *  (раніше пропускали як «форму тепла»); форми по одній на водомір — усі (`forms`); на сторінці лише посилання на водоміри — відкриваємо їх (до 4).
    *  Не зрозуміли — `look`: будова сторінки без особистого (заголовки, форми й імена полів, посилання, текст — цифри #, рахунок і прізвище — {acc}/{sur}). */
-  public function hot(string $acc, string $sur): array {
+  public function hot(string $acc, string $sur, bool $look = false): array {   // 199-а: $look — будова сторінки завжди (огляд cron, LOOK_V 11), не лише коли форму не впізнали
     $o = ['found' => false, 'url' => null, 'open' => false, 'closed' => null, 'date' => null, 'vals' => [], 'fields' => [], 'action' => null, 'forms' => [], 'journal' => [], 'html' => '', 'why' => null, 'say' => null, 'look' => null];
     $u = $this->hotUrl($acc, $sur); if (!$u) { $o['why'] = 'no_link'; return $o; }
     $r = $this->get($u); if ($r['code'] !== 200) { $o['why'] = 'http_' . $r['code']; return $o; }
@@ -1143,8 +1143,8 @@ final class HtmCab {
     foreach ($o['forms'] as $fi => &$f) { foreach ($f['vals'] as &$v) { $v['key'] = $fi . '|' . $v['name']; $o['vals'][] = $v; } unset($v); } unset($f);
     if ($o['forms']) { $f0 = $o['forms'][0]; $o['fields'] = $f0['fields']; $o['date'] = $f0['date']; $o['action'] = $f0['action']; $o['open'] = (bool)array_filter($o['forms'], fn($f) => $f['date'] !== null); }
     if (!$o['open'] && preg_match('/[^.]*тимчасово\s+зупинен[^.]*\.[^.]*\./u', $txt, $m)) $o['closed'] = trim($m[0]);
-    if (!$o['open'] && !$o['closed']) {
-      $o['why'] = $o['vals'] ? 'no_date' : 'no_form';
+    if (!$o['open'] && !$o['closed']) $o['why'] = $o['vals'] ? 'no_date' : 'no_form';
+    if ($look || (!$o['open'] && !$o['closed'])) {
       $o['say'] = self::hotSay($x, $acc, $sur);
       $o['look'] = self::hotLook($x, $r['url'], $acc, $sur);
     }
@@ -1178,6 +1178,29 @@ final class HtmCab {
     }
     return $out;
   }
+  /** 199-а: особисте на сторінці — значення поруч із підписами «П.І.П-б.», «Адреса», «Прізвище», «Власник»… (рядок таблиці, dt/dd, «Адреса: …» в одному вузлі),
+   *  щоб будова й текст сторінки в /api/health (відкритий усім) їх не несли. → рядки, які треба сховати. */
+  private static function hotPriv(DOMXPath $x): array {
+    $re = '/п\.?\s*і\.?\s*п|п[іi]б\b|адрес|прізвищ|фамил|ім[\'’ʼ]?я\b|по\s+батькові|власник|споживач/iu'; $out = [];
+    foreach ($x->query('//body//text()[normalize-space()][not(ancestor::script) and not(ancestor::style)]') as $t) {
+      $v = CabWeb::sp((string)$t->nodeValue); if (!preg_match($re, $v)) continue;
+      if (preg_match('/[:：]\s*(\S.{1,160})$/u', $v, $m)) { $out[] = $m[1]; continue; }
+      if (mb_strlen($v) > 40) continue;   // проза («зверніться до власника…») — не підпис
+      $nx = $x->query('following::text()[normalize-space()][not(ancestor::script)][1]', $t)->item(0);
+      if ($nx) { $w = CabWeb::sp((string)$nx->nodeValue); if ($w !== '' && mb_strlen($w) <= 160) $out[] = $w; }
+    }
+    return array_values(array_unique(array_filter($out, fn($s) => mb_strlen($s) >= 2)));
+  }
+  /** Сховати особисте в тексті: рядки hotPriv, слова великими літерами (прізвища й імена в кабінеті — капсом), назви після «вул./кв./м.…». */
+  public static function hotHide(string $t, array $priv): string {
+    usort($priv, fn($a, $b) => mb_strlen($b) <=> mb_strlen($a));
+    foreach ($priv as $p) $t = str_ireplace($p, 'Ж', $t);
+    $t = (string)preg_replace_callback("/(?<!\p{L})\p{Lu}[\p{Lu}'’ʼ\-]{2,}(?!\p{L})/u", fn($m) => in_array($m[0], self::HOT_CAPS, true) || (class_exists('HtmSpr', false) && HtmSpr::gw($m[0], 80) === $m[0]) ? $m[0] : 'Ж', $t);
+    return (string)preg_replace("/(?<!\p{L})(вул|вулиця|просп|проспект|пров|провулок|бульв|бульвар|б-р|пл|площа|майдан|узвіз|шосе|тупик|в'їзд|м|смт|с|сел|буд|кв|корп|ул|улица|пер)(\.?\s+)[\p{L}'’ʼ\-]+(?:\s+[\p{L}'’ʼ\-]+)?/iu", '$1$2Ж', $t);
+  }
+  const HOT_CAPS = ['ХТМ', 'ГВП', 'ГВС', 'КП', 'ПУ', 'ЛТЕ', 'ПДВ', 'PDF', 'ОСББ', 'ЖБК', 'ТОВ', 'ДСТУ', 'ЄДРПОУ', 'IBAN', 'NBU', 'НБУ', 'СМС', 'SMS', 'ПІБ', 'УВАГА', 'ПЕРЕДАНО', 'ПРИЙНЯТО', 'ПРИЙНЯТІ', 'ГКАЛ', 'ГДЖ', 'HTML', 'OK',
+    'ГАРЯЧА', 'ГАРЯЧОЇ', 'ГАРЯЧУ', 'ВОДА', 'ВОДИ', 'ВОДОМІР', 'ВОДОМІРА', 'ВОДОМІРИ', 'ВОДОМІРІВ', 'ЛІЧИЛЬНИК', 'ЛІЧИЛЬНИКА', 'ПОКАЗАННЯ', 'ПОКАЗАНЬ', 'ДАТА', 'ПРИЛАД', 'ПРИЛАДИ', 'ОБЛІКУ',
+    'ЖУРНАЛ', 'СТАТУС', 'НАЗАД', 'ДОПОМОГА', 'КАБІНЕТ', 'ТЕПЛО', 'ТЕПЛОВОЇ', 'ЕНЕРГІЇ', 'ПОСТАЧАННЯ', 'ПЕРЕДАЧА', 'ПЕРЕДАТИ', 'ЗБЕРЕГТИ', 'НАДІСЛАТИ', 'ВНЕСТИ', 'ПРИЙМАННЯ', 'КУХНЯ', 'ВАННА', 'ВІДОМІСТЬ', 'СПОЖИВАННЯ', 'ГАРЯЧОГО', 'ВОДОПОСТАЧАННЯ', 'ПОВІРКА', 'ПОВІРЕНИЙ'];
   /** Що пише сторінка (для людини): перше речення з основного тексту — без цифр рахунку й прізвища. */
   private static function hotSay(DOMXPath $x, string $acc, string $sur): ?string {
     $kw = '/гаряч|водомір|прилад|показан|немає|відсутн|не\s+знайден|не\s+зареєстр|зверніться/iu';
@@ -1186,14 +1209,15 @@ final class HtmCab {
       $t = CabWeb::sp(implode(' ', array_map(fn($q) => $q->nodeValue, iterator_to_array($x->query('.//text()', $n)))));
       if (mb_strlen($t) < 12 || mb_strlen($t) > 400 || !preg_match($kw, $t)) continue;
       foreach ([$acc, mb_strtoupper($sur), $sur] as $k) if ($k !== '') $t = str_ireplace($k, '…', $t);
-      return mb_substr($t, 0, 220);
+      return mb_substr(self::hotHide($t, self::hotPriv($x)), 0, 220);
     }
     return null;
   }
   /** Будова незнайомої сторінки гарячої — без особистого: для /api/health (щоб наступна сесія знала, що там). */
   private static function hotLook(DOMXPath $x, string $url, string $acc, string $sur): array {
     $mp = function (string $u) use ($acc, $sur): string { $p = rawurldecode((string)(parse_url($u, PHP_URL_PATH) ?: '/')); foreach ([[$acc, '{acc}'], [mb_strtoupper($sur), '{sur}'], [$sur, '{sur}']] as [$k, $v]) if ($k !== '') $p = str_ireplace($k, $v, $p); return mb_substr(preg_replace('/\d/', '#', $p), 0, 90); };
-    $mt = function (string $t, int $n) use ($sur): string { foreach ([mb_strtoupper($sur), $sur] as $k) if ($k !== '') $t = str_ireplace($k, '{sur}', $t); return CabWeb::mask($t, $n); };
+    $priv = self::hotPriv($x);
+    $mt = function (string $t, int $n) use ($sur, $priv): string { foreach ([mb_strtoupper($sur), $sur] as $k) if ($k !== '') $t = str_ireplace($k, '{sur}', $t); return CabWeb::mask(self::hotHide(CabWeb::sp($t), $priv), $n); };
     $o = ['h' => [], 'forms' => [], 'links' => [], 'th' => [], 'txt' => ''];
     foreach ($x->query('//h1|//h2|//h3|//h4|//caption') as $h) if (count($o['h']) < 6 && ($t = $mt($h->textContent, 90)) !== '') $o['h'][] = $t;
     foreach ($x->query('//form') as $f) $o['forms'][] = strtoupper((string)($f->getAttribute('method') ?: 'get')) . ' ' . $mp(CabWeb::abs((string)($f->getAttribute('action') ?: $url), $url)) . ' ' . implode(',', array_slice(array_map(fn($i) => (string)$i->getAttribute('name') . ':' . strtolower((string)($i->getAttribute('type') ?: $i->nodeName)), iterator_to_array($x->query('.//input[@name]|.//select[@name]|.//textarea[@name]|.//button[@name]', $f))), 0, 14));

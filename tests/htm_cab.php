@@ -222,6 +222,14 @@ $h = new HtmCab(); $h->login('test@stand.local', 'stand-pass-123'); $hp = $h->ho
 ok('198: сторінка гарячої без форми — why no_form, сайт пише (без рахунку), будова без особистого', $hp['found'] && !$hp['open'] && $hp['why'] === 'no_form' && str_contains((string)$hp['say'], 'не зареєстровано') && !str_contains((string)$hp['say'], '1000000061')
   && is_array($hp['look']) && !str_contains(json_encode($hp['look'], JSON_UNESCAPED_UNICODE), '1000000061') && !str_contains(json_encode($hp['look'], JSON_UNESCAPED_UNICODE), 'ТЕСТОВИЙ'), [$hp['say'], $hp['look']]);
 $sh = HtmCab::hotShape($hp); ok('198: hotShape несе say і look', isset($sh['look']['h']) && $sh['say'] !== null, $sh);
+// 199-а: огляд cron (LOOK_V 11) — будова й тоді, коли форму впізнали; П.І.П-б., адреса, імена капсом — сховані (/api/health відкритий)
+stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=0&hot=tpl');
+$h = new HtmCab(); $h->login('test@stand.local', 'stand-pass-123'); $hp = $h->hot('1000000061', 'ТЕСТОВИЙ', true); $lj = json_encode([$hp['look'], $hp['say']], JSON_UNESCAPED_UNICODE);
+ok('199: look і при відкритій формі; без П.І.П-б., адреси, рахунку', $hp['open'] && is_array($hp['look']) && $hp['look']['forms'] && !preg_match('/ІВАН|ПЕТРОВИЧ|Сумськ|Харків|ТЕСТОВИЙ|1000000061/u', $lj)
+  && str_contains($lj, 'LastValuePok') && str_contains($lj, 'ВІДОМІСТЬ ПОКАЗАНЬ'), $hp['look']);
+$hp0 = $h->hot('1000000061', 'ТЕСТОВИЙ'); ok('199: без $look — look лише коли форму не впізнали (як було)', $hp0['open'] && $hp0['look'] === null);
+$hd = HtmCab::hotHide('Абонент: ПЕТРЕНКО ОЛЕНА ІВАНІВНА, вул. Клочківська 5, ГАРЯЧА ВОДА, ХТМ', []);
+ok('199: hotHide — імена капсом і вулиця сховані, загальні слова й ХТМ лишились', !preg_match('/ПЕТРЕНКО|ОЛЕНА|ІВАНІВНА|Клочківськ/u', $hd) && str_contains($hd, 'ГАРЯЧА ВОДА') && str_contains($hd, 'ХТМ'), $hd);
 stand('act=reset'); stand('act=set&scenario=account_login_closed&today=2026-11-12&robot_delay=0&hot=tpl');
 $h = new HtmCab(); try { $h->loginAcc('1000000061', 'ТЕСТОВИЙ'); ok('198: зареєстрований рахунок → acc_closed', false); } catch (CabErr $e) { ok('198: зареєстрований рахунок → acc_closed', $e->err === 'acc_closed', [$e->err, $e->site]); }
 stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=0&hot=&acclogin=');

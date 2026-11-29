@@ -335,7 +335,8 @@ function page_tpl(string $sn = ''): void {
   if (opt('hot') === 'empty') { page('Кабінет | Гаряча вода', '<h3>ГАРЯЧА ВОДА</h3><p class="stand-empty">Для особового рахунку ' . h(st()['credentials']['account']) . ' квартирних приладів обліку гарячої води не зареєстровано. Зверніться до абонентського відділу.</p>', 200, true); return; }
   if (opt('hot') === 'tpl2' && $sn === '') { page('Кабінет | Гаряча вода', '<h3>ГАРЯЧА ВОДА</h3>' . implode('', array_map(fn($m) => '<p><a href="' . h(acc_url('/cabinet/hotwater') . '/' . $m['sn']) . '">Водомір №' . h($m['sn']) . '</a></p>', $ms)), 200, true); return; }
   if ($sn !== '') $ms = array_values(array_filter($ms, fn($m) => $m['sn'] === $sn));
-  $body = '';
+  // 199-а: особисте, як на сторінці тепла живого кабінету — будова в /api/health має його ховати (HtmCab::hotPriv / hotHide)
+  $body = '<table class="stand-tbl"><tr><th>П.І.П-б.</th><td>' . h(mb_strtoupper(st()['credentials']['surname'])) . ' ІВАН ПЕТРОВИЧ</td></tr><tr><th>Адреса</th><td>м. Харків, вул. Сумська, 61А, кв. 12</td></tr></table>';
   foreach ($ms as $m) {
     $body .= '<h4 class="panel-title">ВІДОМІСТЬ ПОКАЗАНЬ НА ' . ua_date($t) . ': ПУ Водомір ГВ, №' . h($m['sn']) . '</h4>';
     if (!window_open()) { $body .= '<p>Прийом показань тимчасово зупинений для проведення нарахувань. Прийом показань буде доступний після 5-го числа.</p>'; continue; }

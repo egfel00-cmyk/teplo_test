@@ -360,13 +360,33 @@ final class HtmSvc {
   /** «Перевірити» без кнопки: владелец неделю не нажимал (06.11 17:26 — последний раз, а окно дат, плашки и журнал нужны до первого живого внесения).
    *  Раз на LOOK_V (сайт не ответил — ещё до 3 раз, через 10 мин) сервер сам читает кабинеты ХТМ УЧЁТОК АДМИНА (config.php → admins), как VkStatus::recheck
    *  у Водоканала: только чтение, ничего не вносит; рахунок — первый из кабинета. Итог — /api/health → htmcab.seen (by: cron) и htmcab.look. → итоги или null. */
-  const LOOK_V = 10;   // 2: осмотр кабинета — где квитанция (explore), 07.11.2026; 3: + «Довідки щодо нарахувань» (spravka, sprvds) — есть ли прошлые рахунки; 4: + структура «Довідки по теплу» (08.11);
+  const LOOK_V = 11;   // 11: розділ гарячої води всіх рахунків учётки — будова сторінки (look) без особистого (199-а)   // 2: осмотр кабинета — где квитанция (explore), 07.11.2026; 3: + «Довідки щодо нарахувань» (spravka, sprvds) — есть ли прошлые рахунки; 4: + структура «Довідки по теплу» (08.11);
                       // 5: + журнал квартирного лічильника (viewall) к довідке — формула «витрати по квартирі» (08.11, 59-я сессия)
                       // 6: + архив рахунків — адрес рахунку за прошлый месяц и строки «Довідок щодо нарахувань» масками (09.11, 82-я)
                       // 7: довідка — <pre> с таблицей внутри (на 6 вышла одной строкой): строки по br/tr; до 90 строк по 160 знаков
                       // 10: звірка нарахувань з довідкою по теплу — % похибки за місяцями (той самий / попередній / наступний)
                       // 9: нарахування ХТМ по всіх місяцях (HtmCab::spravka) — до довідки учётки адміна (09.11, 82-а)
                       // 8: довідка — таблиця з фіксованою шириною: пробіли зберігаємо (колонки), шапка таблиці (рядки з «|») — слова як є (не особисті), цифри → #
+  /** LOOK_V 11: сторінка гарячої води кожного рахунку кабінету (до 4) — лише читання. У журнал — будова найзмістовнішої (знайдена, з формами чи з look) і коротко решта;
+   *  info.hot[рахунок] — як після «Перевірити». → 'ok' | код збою. */
+  private static function hotScan(int $uid, string $want): string {
+    [$cab] = self::enter($uid, $want, 'hotlook');
+    $accs = array_slice((array)(self::js((string)(self::creds($uid)['info'] ?? ''))['accounts'] ?? []), 0, 4); $all = []; $best = null; $bs = -1;
+    try {
+      foreach ($accs as $a) {
+        if (empty($a['acc'])) continue;
+        try { $hp = $cab->hot((string)$a['acc'], (string)($a['sur'] ?? ''), true); } catch (CabErr $e) { if ($e->err === 'captcha') throw $e; $all[] = ['err' => $e->err]; continue; }
+        self::hotMemo($uid, (string)$a['acc'], $hp);
+        $sh = HtmCab::hotShape($hp); $all[] = array_intersect_key($sh, ['found' => 1, 'why' => 1, 'open' => 1, 'n' => 1, 'sn' => 1, 'forms' => 1, 'journal' => 1]);
+        $sc = ($sh['found'] ? 4 : 0) + ($sh['forms'] ? 2 : 0) + ($sh['n'] ? 1 : 0) + ($sh['journal'] ? 1 : 0);
+        if ($sc > $bs) { $bs = $sc; $best = $sh; }
+      }
+    }
+    catch (CabErr $e) { self::diag(['op' => 'hotlook', 'user' => $uid, 'result' => $e->err, 'steps' => $cab->w->steps]); return $e->err; }
+    finally { $cab->logout(); }
+    self::diag(['op' => 'hotlook', 'user' => $uid, 'result' => 'ok', 'hot' => ($best ?? ['found' => false, 'why' => 'no_accs']) + ['accs' => $all], 'steps' => $cab->w->steps]);
+    return 'ok';
+  }
   /** LOOK_V 6: есть ли в кабинете прошлые рахунки (HtmCab::archive) — отдельным входом, только чтение. В журнал — без цифр и людей:
    *  строки довідок — HtmSpr::gw (цифры → #, не общие слова → Ж), сколько строк похожи на месяцы и сколько со словами нарахування/оплати/перерахунку. */
   private static function archiveLook(int $uid, string $want): string {
@@ -408,9 +428,11 @@ final class HtmSvc {
       if (count($res) >= 2) break;
       if (!Admin::is(['id' => (int)$c['user_id'], 'email' => $c['email']])) continue;
       $acc = (string)(self::js($c['info'])['accounts'][0]['acc'] ?? '');
-      try { self::look((int)$c['user_id'], $acc, 'look'); $res[] = 'ok'; } catch (HttpError $e) { $res[] = $e->err; }
+      $ok = false; try { self::look((int)$c['user_id'], $acc, 'look'); $res[] = 'ok'; $ok = true; } catch (HttpError $e) { $res[] = $e->err; }
       // 6: есть ли прошлые рахунки и что в «Довідках щодо нарахувань» — отдельным входом (свой бюджет 25 с)
       if (end($res) === 'ok') { try { $res[] = 'arch ' . self::archiveLook((int)$c['user_id'], $acc); } catch (HttpError $e) { $res[] = 'arch ' . $e->err; } }
+      // 11: розділ гарячої по всіх рахунках учётки (до 4) — будова сторінки без особистого (живої відправки після 198-ї ще не було)
+      if ($ok) { try { $res[] = 'hot ' . self::hotScan((int)$c['user_id'], $acc); } catch (HttpError $e) { $res[] = 'hot ' . $e->err; } }
     }
     $same = (int)($j['v'] ?? 0) === self::LOOK_V;
     $j = ['v' => self::LOOK_V, 'at' => $now, 'res' => $res, 'tries' => ($same ? (int)($j['tries'] ?? 0) : 0) + 1];
@@ -892,7 +914,7 @@ final class HtmSvc {
         'flash' => ($e['flash'] ?? '') !== '', 'site' => ($e['site'] ?? '') !== '', 'banners' => $e['banners'] ?? null] + (array)($e['page'] ?? []);   // сами слова — только в /admin: /api/health открыт всем
       $k = preg_replace('/[^a-z]/', '', (string)($e['op'] ?? '?')) . ' ' . preg_replace('/[^a-z_,]/', '', (string)($e['result'] ?? '?'));
       $n[$k] = ($n[$k] ?? 0) + 1;
-      if (!in_array($e['op'] ?? '', ['recheck', 'look', 'autobill', 'archive'], true)) $last = max((int)$last, (int)($e['at'] ?? 0));   // cron — не человек
+      if (!in_array($e['op'] ?? '', ['recheck', 'look', 'autobill', 'archive', 'hotlook'], true)) $last = max((int)$last, (int)($e['at'] ?? 0));   // cron — не человек
       if (!empty($e['form']['open'])) $form = ['at' => gmdate('c', (int)$e['at']), 'match' => $e['form']['match'], 'missing' => $e['form']['missing'], 'unknown' => $e['form']['unknown'],
         'fields' => array_map(fn($f) => trim(($f['n'] ?? '') . ':' . ($f['t'] ?? '') . (isset($f['r']) ? '→' . $f['r'] : '')), $e['form']['fields'] ?? []),
         // подсказки сайта к полям (обязательное, длина, шаблон, placeholder) — чтобы сверить формат телефона и чисел
