@@ -180,7 +180,10 @@
       var nearSerial = ly != null && serialY.some(function (y) { return y != null && Math.abs(y - ly) < (l.h || 40) * 1.5; });
       [l.text].concat(l.alts || []).forEach(function (tx) {
         var s = String(tx || '').replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); }).replace(/[Oo]/g, '0').replace(/[Il|]/g, '1');
+        // 203-я (Apator JS2,5, /admin 30.11): «00261708ma» — одиниця «m³» хвостом (рядок відкидали, а «△P63 T50» дав 6350) — хвіст знімаємо
+        var tl = s.match(/^\s*(0[\d\s]{4,}\d)\s*[A-Za-zА-Яа-я³'"”’]{1,3}\.?\s*$/); if (tl) s = tl[1];
         if (/[A-Za-zА-Яа-яІіЇїЄє]{2}/.test(s) || /[,.]\d{3,}/.test(s)) return;   // подписи, «x 0,0001»
+        if (/\d\s*[A-Za-zА-Яа-яІіЇїЄєΔ△∆]+\s*\d/.test(s)) return;   // «△P63 T50», «R40/H160» — числа, розділені літерою: класи на циферблаті, не показання
         var dg = s.replace(/\D/g, '');
         if (dg.length < 4 || dg.length > 9) return;
         if (/^(19|20)\d\d$/.test(dg)) return;                       // рік випуску
@@ -219,7 +222,12 @@
     if (dg.length >= 7) { red = red || dg.slice(dg.length - 3); dg = dg.slice(0, dg.length - 3); }   // захватили и красные
     // 17.11 (@ayo_kvv, NOVATOR ЛК-15Х боком): синяя кромка окна читается «1» перед роликами — «100543» вместо «00543».
     // 100 000 м³ и больше на квартирном (и домовом) водомере не бывает — «1» перед нулём отбрасываем
+    // 203-я (газ GMS-ARSENAL G2.5, /admin 30.11: «10172» + ролик, не впізнаний у кінці; людина вписала 1720): невпізнаний ролик за текстом —
+    // теж ролик вікна: «1» кромки + «0172» + «?» = 6 роликів, а чорних 5 — «1» кромку відкидаємо й місця роликів зсуваємо
+    // Той самий знімок у Chrome: «101720» — нуль у кінці впізнано парою (half з d) — теж кромка: рахуємо всі ролики, і впізнані на переході
+    var hsh = 0, miss0 = (d.half || []).filter(function (x) { return x && (x.d === null || x.d === undefined); }).length, h0 = (d.half || []).some(function (x) { return x && x.i <= 1; });
     if (dg.length >= 6 && /^10/.test(dg) && !(d.half && d.half.length)) dg = dg.slice(1);
+    else if (dg.length >= 5 && d.half && d.half.length && !h0 && dg.length + miss0 >= 6 && /^10/.test(dg)) { dg = dg.slice(1); hsh = 1; }
     // литры: красные цифры, совпавшие в двух обработках из трёх (redSure) — до 3 штук, подряд с начала
     var frac = String(d.redSure || '').replace(/\D/g, '').slice(0, 3);
     // меньше цифр, чем роликов, и начало окна видно (ведущий ноль) — последний ролик между цифрами
@@ -235,7 +243,7 @@
     }
     var strong = dg.length >= 4 && (d.votes || 0) >= 2 && (d.score || 0) >= 0.9 && /^0/.test(dg);
     // ролик между цифрами разобран движком (d.half): узнанная пара — в тексте меньшая цифра; не узнали — на её месте «?»
-    var hv = (d.half || []).filter(function (x) { return x && x.i >= 0 && x.i <= dg.length; });
+    var hv = (d.half || []).map(function (x) { if (!hsh || !x) return x; var y = {}; for (var kk in x) y[kk] = x[kk]; y.i = x.i - hsh; return y; }).filter(function (x) { return x && x.i >= 0 && x.i <= dg.length; });
     if (hv.length) {
       var miss = hv.filter(function (x) { return x.d === null || x.d === undefined; });
       var o2 = { value: Number(dg), digits: dg, red: red, frac: frac, sure: false, strong: strong, half: true, tint: d.tint || null, drum: true, pair: hv.map(function (x) { return x.d === null || x.d === undefined ? null : [x.d, (x.d + 1) % 10]; }) };
@@ -256,7 +264,9 @@
           var pf2 = Math.floor(p + 1e-9), rk = (miss[0].rank || []).concat([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
           for (var r2 = 0; r2 < rk.length; r2++) { var v2 = mk(rk[r2]); if (v2 >= pf2 && v2 - pf2 < 100) { o2.value = v2; o2.digits = dg.slice(0, at) + rk[r2] + dg.slice(at); o2.frac = ''; return o2; } }
         }
-        return { value: null, partial: dg.slice(0, at) + '?' + dg.slice(at), digits: dg, red: red, half: true, rolls: true, tint: o2.tint, drum: true, strong: strong };
+        // best — цифра, найближча за формою (rank[0]): газ без прошлих бере її з позначкою «перевірте останній ролик», а не число з іншого рядка
+        var rk0 = (miss[0].rank || [])[0], bd = rk0 === undefined || rk0 === null ? null : dg.slice(0, at) + rk0 + dg.slice(at);
+        return { value: null, partial: dg.slice(0, at) + '?' + dg.slice(at), digits: dg, red: red, half: true, rolls: true, tint: o2.tint, drum: true, strong: strong, best: bd === null ? null : Number(bd), bestDigits: bd, bestLast: at === dg.length };
       }
     }
     var exp = d.cells || 5, half = /^0/.test(dg) && dg.length < Math.min(exp, 5);
@@ -282,6 +292,13 @@
     return t.length >= 4 && ((d.votes || 0) >= 2 || (d.score || 0) >= 0.9);
   }
   function center(o) { return { x: (o.x || 0) + (o.w || 0) / 2, y: (o.y || 0) + (o.h || 0) / 2 }; }
+  /** Клас температури з написів циферблата: «T30»/«T50» — холодна, «T90»/«T130»/«JS90» — гаряча; обидва або нічого — null. */
+  function tclass(lines) {
+    var s = (lines || []).map(function (l) { return [l.text].concat(l.alts || []).join(' '); }).join(' ').toUpperCase().replace(/[ТТ]/g, 'T');
+    // «AP63T50» — OCR склеює клас тиску з класом температури; Apator «JS2,5-02» — холодна, «JS90-2,5-02» — гаряча
+    var hot = /(?:^|[^A-Z])T\s?(?:90|95|130|150)(?![0-9])|JS\s?-?\s?90|(?:^|\D)90\s?°\s?C/.test(s), cold = /(?:^|[^A-Z])T\s?(?:30|50)(?![0-9])|(?:^|[^A-Z])JS\s?-?\s?[1-9][,.]\d|(?:^|\D)30\s?°\s?C/.test(s);
+    return hot === cold ? null : hot ? 'hot' : 'cold';
+  }
   /**
    * Пачка фото → показания по водомерам. photos: [{lines, drums}] (TeploOCR.read с {all:true}); meters: [{id, kind, serial}];
    * prev: {meterId: прошлое показание}. На одном фото может быть несколько водомеров (каждое уверенное окно — отдельно).
@@ -302,7 +319,7 @@
         serials.forEach(function (x) { if (dg.indexOf(x.s) >= 0) seen.push({ m: x.m, at: center(l) }); });
       });
       if (good.length >= 2) good.forEach(function (d) { cands.push({ photo: i, res: { drums: [d], lines: [] }, drum: d, seen: seen, multi: good }); });
-      else cands.push({ photo: i, res: ph, drum: good[0] || ds[0] || null, seen: seen, multi: null });
+      else cands.push({ photo: i, res: ph, drum: good[0] || ds[0] || null, seen: seen, multi: null, tcl: tclass(ph.lines) });
     });
     var pairs = [];
     cands.forEach(function (c, ci) {
@@ -317,7 +334,11 @@
           if (x.m.id === m.id) { sc += 100; why = 'serial'; } else { sc -= 100; veto = true; }
         });
         var tint = (c.drum && c.drum.tint) || r.tint;
-        if (tint === 'red' || tint === 'blue') { if ((tint === 'red') === (m.kind === 'hot')) { sc += 20; why = why || 'tint'; } else { sc -= 20; veto = true; } }
+        // 203-я (NOVATOR з червоним друком, /admin 30.11): у квартирі лише холодний — червоне кільце не забороняє; колір рахуємо, лише коли є водомір того виду
+        var hasK = function (hot) { return meters.some(function (mm) { return (mm.kind === 'hot') === hot; }); };
+        if ((tint === 'red' || tint === 'blue') && hasK(tint === 'red')) { if ((tint === 'red') === (m.kind === 'hot')) { sc += 20; why = why || 'tint'; } else { sc -= 20; veto = true; } }
+        // клас температури на циферблаті (Apator «T50» — холодна, «T90»/«JS90» — гаряча; обидва — універсальний): лише одне вікно на фото
+        if (c.tcl && !c.multi && hasK(c.tcl === 'hot')) { if ((c.tcl === 'hot') === (m.kind === 'hot')) { sc += 15; why = why || 'tcl'; } else sc -= 15; }
         if (p !== null && r.value !== null) {
           var dv = r.value - Math.floor(num(p) + 1e-9);
           if (dv < 0) sc -= 40; else if (dv <= 60) { sc += 15 - Math.min(10, dv / 4); why = why || 'prev'; } else if (dv > 300) sc -= 30;

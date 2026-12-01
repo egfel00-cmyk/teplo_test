@@ -5205,7 +5205,7 @@
       ms.forEach(function (m) { var pr = eprev(m.id, date); prevBy[m.id] = pr ? pr.z : {}; if (pr && pr.date) days[m.id] = Math.max(1, R.daysBetween(pr.date, date)); });
       var one = ms.length === 1 && md.keys(ms[0]).length === 1 ? ms[0] : null;
       var dr = k === 'elec' ? El.drumPick(res.drums, res.lines) : (res.drums || []).length ? Wt.fromOcr({ lines: [], drums: res.drums }, one ? (prevBy[one.id] || {}).all : null) : null;
-      var shot = { lines: res.lines || [], drum: dr && dr.value !== null && dr.value !== undefined ? { value: dr.value, digits: dr.digits || '', frac: dr.frac || '', sure: !!dr.sure, edge: !!dr.edge, alts: dr.alts || [] } : null };
+      var shot = { lines: res.lines || [], drum: drumShot(dr, k) };
       var by = md.fromPhotos([shot], ms, prevBy, { days: days, heating: !!sopts(k).heating });
       ms.forEach(function (m) { md.keys(m).forEach(function (z) { var x = by[m.id] && by[m.id][z]; if (x) got.push({ m: m, z: z, v: k === 'gas' ? Wt.withFrac(x.v, x.frac) : String(x.v) }); }); });
       if (!got.length) return null;
@@ -5259,7 +5259,7 @@
       var nm = t('ph_from', { n: i + 1 }); nm = esc(nm.charAt(0).toUpperCase() + nm.slice(1));
       if (p.other) return nm + ' — ' + esc(t('enp_other_' + p.other + '_' + k)) + (SK[p.other] ? ' <button type="button" class="linkbtn" data-act="en-other" data-k="' + p.other + '" data-key="en-other-' + i + '">' +
         esc(t(smeters(p.other).length ? 'wnp_other_go_' + p.other : 'wnp_other_add_' + p.other)) + '</button>' : '');
-      return nm + ' ' + (got.length ? got.join(', ') : esc(t(noMeterOnPhoto(p.res) ? 'enp_nometer' : 'enp_none')));
+      return nm + ' ' + (got.length ? got.join(', ') : p.same ? esc(t('enp_same', { n: p.same.j + 1 })) : esc(t(noMeterOnPhoto(p.res) ? 'enp_nometer' : 'enp_none')));
     }).filter(Boolean);
     if (lines.length) h += '<p class="small" data-key="en-photo-sum">' + lines.join('<br>') + '</p>';
     if (Object.keys(EN.src).some(function (q) { return EN.src[q].edge; })) h += '<p class="help warn" data-key="en-photo-edge">' + esc(t('enp_edge')) + '</p>';
@@ -5294,6 +5294,7 @@
     VIS().waterReport(EN.photos.filter(function (p) { return p.res && p.file; }).map(function (p) {
       var i = EN.photos.indexOf(p), rd = [];
       ms.forEach(function (m) { SK[k].mod.keys(m).forEach(function (z) { var x = EN.src[m.id + '|' + z]; if (x && x.photo === i) rd.push({ field: k + '_' + z, meter: m.id, value: x.v, frac: x.frac || '', guess: !!x.guess, why: x.why || '' }); }); });
+      if (!rd.length && p.same) rd.push({ field: k + '_' + p.same.z, meter: p.same.m, value: p.same.v, frac: p.same.frac, same: p.same.j + 1 });
       return { file: p.file, ms: p.ms || 0, res: p.res, photo: { index: i, kind: k, meterType: k === 'gas' ? 'gas' : 'electric', readings: rd, quality: 'ok' } };
     }));
   }
@@ -5311,6 +5312,17 @@
     var fs = EN.photos.filter(function (p) { return p.other === to && p.file; }).map(function (p) { return p.file; });
     EN = enFresh(to); go(SK[to].nw); if (fs.length) enRun(fs);
   });
+  /** Вікно барабана → кандидат для розкладки світла/газу (fromPhotos). red — червоні ролики: число тексту, що з ними збіглося, — літри, не показання.
+   *  203-я (газ GMS-ARSENAL, /admin 30.11): останній ролик не впізнано («0172?») — газ бере найближчу цифру з «перевірте останній ролик» (edge),
+   *  а не число з іншого рядка (там були літри «0485»). */
+  function drumShot(dr, k) {
+    if (!dr) return null;
+    if (dr.value === null || dr.value === undefined) {
+      if (k === 'gas' && dr.best !== null && dr.best !== undefined && dr.bestLast) return { value: dr.best, digits: dr.bestDigits || '', frac: '', red: dr.red || '', sure: false, edge: true, alts: [] };
+      return dr.red ? { value: null, red: dr.red } : null;
+    }
+    return { value: dr.value, digits: dr.digits || '', frac: dr.frac || '', red: dr.red || '', sure: !!dr.sure, edge: !!dr.edge, alts: dr.alts || [] };
+  }
   /** Розкласти прочитане з усіх фото по лічильниках і зонах; поле, яке людина вже заповнила сама, не чіпаємо. */
   function enAssign() {
     var k = EN.k, md = SK[k].mod, ms = smeters(k), date = EN.date || today(), prevBy = {};
@@ -5322,15 +5334,22 @@
       if (!p.res || p.other) return null;
       // світло: свій розбір барабана (5–6 чорних + 1 червоний, перемички, звірка з рядком тексту); газ — як водомір (5 + 3 червоні)
       var dr = k === 'elec' ? El.drumPick(p.res.drums, p.res.lines) : (p.res.drums || []).length ? Wt.fromOcr({ lines: [], drums: p.res.drums }, one ? (prevBy[one.id] || {}).all : null) : null;
-      return { lines: p.res.lines, drum: dr && dr.value !== null && dr.value !== undefined ? { value: dr.value, digits: dr.digits || '', frac: dr.frac || '', sure: !!dr.sure, edge: !!dr.edge, alts: dr.alts || [] } : null };
+      return { lines: p.res.lines, drum: drumShot(dr, k) };
     });
-    var by = md.fromPhotos(shots, ms, prevBy, { days: days, heating: !!sopts(k).heating }); EN.src = {}; EN.swap = {};
+    var opt = { days: days, heating: !!sopts(k).heating }, by = md.fromPhotos(shots, ms, prevBy, opt); EN.src = {}; EN.swap = {};
     ms.forEach(function (m) { md.keys(m).forEach(function (z) {
       var x = by[m.id] && by[m.id][z], key = m.id + '|' + z; if (!x) return;
       if (x.swap) EN.swap[m.id] = true;   // 138-а: мітки T1/T2 розкладено навхрест (день — T2) — скажемо під лічильником і запам'ятаємо при збереженні
       EN.vals[m.id] = EN.vals[m.id] || {}; EN.src[key] = x;
       if (!EN.vals[m.id][z] || EN.auto[key]) { EN.vals[m.id][z] = k === 'gas' ? Wt.withFrac(x.v, x.frac) : String(x.v); EN.auto[key] = true; }
     }); });
+    // 203-я (Самгаз, /admin 01.12: два фото одного лічильника — число взяли з першого, а про друге казали «цифр не знайшли» й у /admin — «не найдено»):
+    // фото, з якого нічого не взяли, але прочитане на ньому — те саме число, що взяли з іншого, — «те саме, що на фото N»
+    EN.photos.forEach(function (p, i) {
+      p.same = null; if (!shots[i] || Object.keys(EN.src).some(function (q) { return EN.src[q].photo === i; })) return;
+      var own = md.fromPhotos([shots[i]], ms, prevBy, opt);
+      ms.forEach(function (m) { md.keys(m).forEach(function (z) { var a = own[m.id] && own[m.id][z], b = EN.src[m.id + '|' + z]; if (!p.same && a && b && Number(a.v) === Number(b.v)) p.same = { j: b.photo, m: m.id, z: z, v: a.v, frac: a.frac || '' }; }); });
+    });
   }
   var EN = enFresh();
   function sNew(k) {
@@ -5455,7 +5474,7 @@
         // газ — ролики (окно барабана), світло — электронное табло: барабан ему не нужен (ложные «ролики» перебивают число)
         var md = SK[k].mod, pm = { id: 'new', kind: k, zones: k === 'gas' ? 1 : EA.zones || 1 }, ks = md.keys(pm), q0 = tg.replace(/^ea-v-/, '');
         var dr = (res.drums || []).length ? Wt.fromOcr({ lines: [], drums: res.drums }, null) : null;
-        var drShot = dr && dr.value !== null && dr.value !== undefined ? { value: dr.value, frac: dr.frac || '', sure: !!dr.sure } : null;
+        var drShot = drumShot(dr, k); if (drShot && (drShot.value === null || drShot.value === undefined)) drShot = k === 'gas' ? drShot : null;
         var shots = [{ lines: res.lines || [], drum: k === 'gas' ? drShot : null }];
         var by = md.fromPhotos(shots, [pm], { new: {} }).new || {}, put = {};
         // зона по метке на табло (T1/T2/1.8.1…); без метки — в то поле, у которого нажали камеру
@@ -6068,6 +6087,8 @@
       });
       // 17.11: «не найден» — три разные причины: окна нет / водомеров в квартире нет / окно не подошло ни к одному
       var nt = rd.length ? '' : !((p.res && p.res.drums) || []).length ? 'no_drum' : ms.length ? 'no_fit' : 'no_meters';
+      // 203-я: те саме число вже взяли з іншого фото (два знімки одного водоміра) — не «не підійшло»
+      if (nt === 'no_fit') { var own = Wt.fromOcr(p.res, null); if (own && own.value !== null && own.value !== undefined && ms.some(function (m) { var x = WN.src[m.id]; return x && x.photo !== i && Number(x.value) === Number(own.value); })) nt = 'same'; }
       return { file: p.file, ms: p.ms || 0, res: p.res, photo: { index: i, kind: 'water', meterType: 'water', readings: rd, quality: 'ok', note: nt } };
     }));
   }

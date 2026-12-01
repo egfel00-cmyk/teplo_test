@@ -210,4 +210,19 @@ ok('фото: за 60 днів до 6000 кВт·год — ще можливо'
   const mo = G.monthly(G.series([R('2026-10-01', 100), R('2026-11-01', 150)], { id: 'g1', kind: 'gas' }), { id: 'g1', kind: 'gas' }, { price: 7.96, fee: 238.8 });
   ok('місяць: газ 50 × 7,96 = 398 + доставка 238,80 = 636,80, b.fee', mo.length === 1 && Math.abs(mo[0].cost - 636.8) < 0.001 && mo[0].fee === 238.8, mo);
 }
+// 203-я (/admin 30.11–01.12; номери змінено): НІК 2102 — слабке вікно «030260» проти рядка «039260»; газ — рядок «0485» = червоні ролики (літри)
+{
+  const pk = E.drumPick([{ text: '030260', red: '', score: 0.615, votes: 1, cells: 5 }], [{ text: '039260' }]);
+  ok('НІК 2102: рядок «039260» сильніший за вікно «030260» (один голос, 0,6)', pk && pk.value === 39260, pk);
+  const pk3 = E.drumPick([{ text: '046620', red: '', score: 0.519, votes: 2, find: 1.1, sure: true, cells: 5 }], [{ text: '039260' }]);
+  ok('…те саме фото в Chrome: вікно «046620» (0,52, два голоси) — теж слабше за рядок', pk3 && pk3.value === 39260, pk3);
+  const pk2 = E.drumPick([{ text: '003529', red: '4', score: 0.95, votes: 3, cells: 6 }], [{ text: '003528' }]);
+  ok('…упевнене вікно (3 голоси) — як і було, вікно', pk2 && pk2.value === 3529, pk2);
+  const g1 = { id: 'g1', kind: 'gas', zones: 1 }, LN = (text, y) => ({ text, x: 100, y, w: 200, h: 40, score: 0.95 });
+  let r = G.fromPhotos([{ lines: [LN('0485', 500), LN('No', 600)], drum: { value: 1723, digits: '01723', frac: '', red: '4855', sure: false, edge: true } }], [g1], { g1: { all: '400' } }, { days: { g1: 30 } });
+  ok('газ: «0485» (червоні ролики «4855») не показання — навіть коли лягає на прошлі 400', !(r.g1.all && r.g1.all.v === 485), r.g1);
+  r = G.fromPhotos([{ lines: [LN('0485', 500)], drum: { value: 1723, digits: '01723', frac: '', red: '4855', sure: false, edge: true } }], [g1], { g1: {} }, {});
+  ok('…без прошлих — вікно 1723 з «перевірте останній ролик»', r.g1.all && r.g1.all.v === 1723 && r.g1.all.edge, r.g1);
+}
+
 console.log('\nИтог: ' + pass + ' OK, ' + fail + ' FAIL'); process.exit(fail ? 1 : 0);
