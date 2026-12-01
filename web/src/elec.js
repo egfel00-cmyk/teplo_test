@@ -264,7 +264,10 @@
     var pool = [], used = {}, by = {}, lim0 = (JUMP_HEAT || JUMP) * 3;
     (shots || []).forEach(function (sh, i) {
       if (!sh) return;
-      ocrCands(sh).forEach(function (c) { c.photo = i; pool.push(c); });
+      // 203-я (газ GMS-ARSENAL, /admin 30.11: червоні ролики «4855», рядок тексту «0485» — записали 485 м³ замість 1720): число, що збіглося
+      // з червоними (дробовими) роликами вікна, — літри, не показання
+      var red = sh.drum && sh.drum.red ? String(sh.drum.red).replace(/\D/g, '') : '';
+      ocrCands(sh).forEach(function (c) { var t0 = c.digits.replace(/^0+/, ''); if (red.length >= 2 && !c.sep && t0.length >= 2 && red.indexOf(t0) === 0) return; c.photo = i; pool.push(c); });
       // цифри барабана — з нулями попереду (003477 — шість роликів, не «4 цифри»)
       if (sh.drum && sh.drum.value !== null && sh.drum.value !== undefined) [sh.drum].concat(sh.drum.alts || []).forEach(function (d, j) {
         pool.push({ digits: String(d.digits || d.value), frac: String(d.frac || ''), sep: true, zone: null, drum: true, sure: !!d.sure, edge: !!d.edge, score: 1e4 - j * 10, photo: i, y: j });
@@ -354,7 +357,9 @@
       if (dg.length === 7) { for (var i = 0; i < 7; i++) if (dg[i] === '1') add(dg.slice(0, i) + dg.slice(i + 1), red, w * (i === 0 ? 0.9 : 0.8), src + '-1'); return; }
       c.push({ dg: dg, v: Number(dg), red: red, w: w + (/^0/.test(dg) ? 1 : 0) + (dg.length >= 5 ? 0.3 : 0) + (red ? 0.4 : 0), src: src });
     };
-    (drums || []).forEach(function (d) { if (d && d.text) add(String(d.text).replace(/\D/g, ''), d.red, 1 + (d.find || d.score || 0) + (d.sure ? 0.3 : 0), 'drum'); });
+    // 203-я (НІК 2102-02.M2B гостя, /admin 01.12: вікно «030260» з одним голосом і 0,6 проти рядка «039260» — взяли 30260, а на барабані 39268):
+    // вікно, прочитане раз і невпевнено, слабше за рядок тексту
+    (drums || []).forEach(function (d) { if (d && d.text) add(String(d.text).replace(/\D/g, ''), d.red, 1 + (d.find || d.score || 0) + (d.sure ? 0.3 : 0) - ((d.votes || 0) < 2 && (d.score || 0) < 0.7 ? 1 : 0), 'drum'); });
     (lines || []).forEach(function (l) {
       var tx = String((l && (l.text || l.t)) || l || '').replace(/\s+/g, ''), m = tx.match(/(^|\D)(0{1,3}\d{3,5})(\d?)(?=\D|$)/g);
       (m || []).forEach(function (x) { var d = x.replace(/\D/g, ''); if (d.length >= 6 && d.length <= 7 && /^0/.test(d)) add(d.length === 7 ? d.slice(0, 6) : d, d.length === 7 ? d.slice(6) : '', 1.6, 'line'); });
