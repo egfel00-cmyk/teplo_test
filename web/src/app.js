@@ -2604,7 +2604,7 @@
   function pxVk(g, p) {
     if (!hcOn()) return pxPage({ key: 'prefs-cab-vk', org: g.org, tone: 'neutral', st: t('px_none'), more: cbLoginBox() });
     vjLoad(); vksLoad();
-    var w = p.water || {}, id = esc(p.id), down = !!(VKS.data && !vkcAvail()), has = cbVkOk(p), ck = CB.vk[p.id], pc = w.chk, okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null;
+    var w = p.water || {}, id = esc(p.id), down = vkcDown(), has = cbVkOk(p), ck = CB.vk[p.id], pc = w.chk, okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null;
     var s = !has ? { c: 'warn', t: t('px_s_vk_need') } : okChk === false ? { c: 'bad', t: t('px_s_vk_bad') } : down ? { c: 'warn', t: t('px_vk_down') } : { c: okChk ? 'ok' : 'info', t: t('px_s_vk', { a: waccW(w, 'cold') }) };
     var sends = [], hot = (w.meters || []).filter(cbLive).some(function (m) { return m.kind === 'hot'; }) && hotIsHtm(p);
     if ((w.meters || []).filter(cbLive).some(function (m) { return m.kind !== 'hot'; }) || !hot) sends.push(Object.assign({ k: 'cold', name: t('kd_cold') }, s));
@@ -2968,14 +2968,17 @@
     if (b.state === 'silent') out += '<p class="vk-st warn small" data-key="vk-bot-silent">' + ico('alert', 16) + ' ' + esc(t('vk_bot_silent', { d: vkWhen(b.since), n: b.users })) + '</p>';
     // «бот/кабінет працює (перевірено …)» не показуємо — лише коли щось не так (владелец 07.11: лишнее)
     // кабінет — лише якщо наш сервер хоч раз його відкрив (інакше, може, сайт не пускає закордонні адреси — не лякаємо)
-    if (c && c.everOk && c.state !== 'ok') out += '<p class="vk-st small warn" data-key="vk-cab-' + c.state + '">' + esc(t('vk_cab_down', { d: vkWhen(c.since) })) + '</p>';
+    if (c && c.everOk && c.state !== 'ok') out += '<p class="vk-st small warn" data-key="vk-cab-' + c.state + '">' + esc(t('vk_cab_down2')) + '</p>';   // 202-а: без «з 7:00» — що робимо, а не коли зламалось
     return out;
   }
   // ---------- кабінет Водоканалу «без реєстрації»: показання вносить наш сервер (VkCab, app/vkcab.php) ----------
   // Людина натискає «Перевірити на сайті Водоканалу» → бачить, що бачить сайт (лічильники, останні показання), → «Відправити на сайт
   // Водоканалу» → сервер вводить рахунок і прізвище, заповнює форму й надсилає; «прийнято» → передано (підтверджено). ID для бота не потрібні.
   var VKC = { key: '', busy: '', check: null, err: null, res: null, pick: {} };
-  function vkcAvail() { var c = VKS.data && VKS.data.cab; return !!(window.TEPLO_API && c && c.everOk && c.state === 'ok' && c.send !== false); }
+  // 202-а (власник 01.12 11:44: «передать холодную в фоне — кнопки нет, а есть, что сайт не работал в 7 утра, хотя уже заработал»): сайт «не відповідає» — не причина ховати
+  // «Відправити у фоні»: черга сама чекає сайт (VkSvc::DOWN_WAIT, ~7,5 год) і пише, коли надіслала. Стан сайту — лише словами (vkcDown).
+  function vkcAvail() { var c = VKS.data && VKS.data.cab; return !!(window.TEPLO_API && c && c.everOk && c.send !== false); }
+  function vkcDown() { var c = VKS.data && VKS.data.cab; return !!(c && c.everOk && c.state !== 'ok'); }
   function vkcOn() { return vkcAvail() && !!Y().account; }
   /** Квитанція Водоканалу у фоні (владелец 07.11: «скачивать и добавлять в фоне автоматом без участия юзера»): бере сервер сам, без людини
    *  (cron, VkBills: з 1-го по 25-те, раз на добу до нової, лише читає сайт) і кладе до запису води за минулий місяць прямо в дані людини —
@@ -3260,10 +3263,12 @@
     var jp = j && /^(queued|sending)$/.test(j.status) && !(j.auto && j.status === 'queued' && !j.tries) ? jobProg(j, t('jp_o_vk')) : null;   // 200-а: прогрес словами
     if (j && (j.status === 'queued' || j.status === 'sending')) return '<div class="banner' + (jp && jp.c === 'warn' ? ' warn' : '') + '" data-key="vk-bg-q">' + ico('clock', 22) + '<div><p><b>' + esc(jp ? jp.t : j.auto && j.status === 'queued' && j.nextAt ? t('vk_bg_q_at', { at: hcHM(j.nextAt) }) : t('vk_bg_q')) + '</b></p>' + (jp && jp.why ? '<p class="small" data-key="vk-bg-prog">' + esc(jp.why) + '</p>' : '') + '<p class="small">' + esc(list) + '</p>' +
       (j.status === 'queued' && j.auto ? '<div class="row-actions" style="margin-top:8px"><button class="btn" data-act="vj-now" data-id="' + j.job + '" data-key="vk-bg-now"' + (VJ.busy ? ' disabled' : '') + '>' + esc(t('vk_bg_now')) + '</button><button class="btn sec" data-act="vj-cancel" data-id="' + j.job + '" data-key="vk-bg-cancel"' + (VJ.busy ? ' disabled' : '') + '>' + esc(t('vk_bg_cancel')) + '</button></div>' : '') + '</div></div>';
-    if (j && /^(failed|rejected|unknown)$/.test(j.status)) h += '<div class="banner ' + (j.status === 'unknown' ? 'warn' : 'bad') + '" role="alert" data-key="vk-bg-' + j.status + '">' + ico('alert', 22) + '<div><p><b>' + esc(t(j.status === 'failed' ? 'vk_bg_failed' : j.status === 'rejected' ? 'vk_bg_rej' : 'vk_bg_unk')) + '</b></p>' + (j.human || j.text ? '<p class="small">' + esc(j.human || j.text) + '</p>' : '') + '</div></div>';
+    // 202-а: стара невдача «сайт не відповідав» — не червоний банер, а рядок «о 07:03 сайт не відповідав — надішліть ще раз» (кнопка нижче)
+    if (j && j.status === 'failed' && j.why === 'down') h += '<p class="px-line px-c-warn vk-bg-was" data-key="vk-bg-failed">' + ico('alert', 16) + '<span>' + esc(t('vk_bg_failed_down', { at: j.at ? lbWhen(j.at) : '' })) + '</span></p>';
+    else if (j && /^(failed|rejected|unknown)$/.test(j.status)) h += '<div class="banner ' + (j.status === 'unknown' ? 'warn' : 'bad') + '" role="alert" data-key="vk-bg-' + j.status + '">' + ico('alert', 22) + '<div><p><b>' + esc(t(j.status === 'failed' ? 'vk_bg_failed' : j.status === 'rejected' ? 'vk_bg_rej' : 'vk_bg_unk')) + '</b></p>' + (j.human || j.text ? '<p class="small">' + esc(j.human || j.text) + '</p>' : '') + '</div></div>';
     if (VJ.err && VJ.errFor === rec.id) h += '<div class="banner bad" role="alert" data-key="vk-bg-err">' + ico('alert', 22) + '<div><p>' + esc(VJ.err.human) + '</p></div></div>';
     return h + '<div class="dest-ch"><button class="btn dest-bg" data-act="vj-bg" data-id="' + esc(rec.id) + '" data-key="vk-bg"' + (VJ.busy ? ' disabled' : '') + '>' + (VJ.busy === 'q' ? SPIN : ico('send', 18)) + '<span>' + esc(t('cab_bg')) + '</span></button></div>' +
-      '<p class="small dest-note" data-key="vk-bg-note">' + esc(t('cab_bg_note', { what: list })) + '</p>' + trustBox('vk', '', 'trust-vk-bg');
+      '<p class="small dest-note" data-key="vk-bg-note">' + esc(t('cab_bg_note', { what: list })) + (vkcDown() ? ' ' + t('vk_bg_down') : '') + '</p>' + trustBox('vk', '', 'trust-vk-bg');
   }
   document.addEventListener('click', function (e) {
     var el = e.target.closest && e.target.closest('[data-act^="vj-"],[data-act="vkb-auto"],[data-act="hcb-auto"]'); if (!el) return;
@@ -3499,7 +3504,7 @@
   function cbVkOk(p) { var w = (p && p.water) || {}; return dgt(waccW(w, 'cold')).length >= 5 && !!String(w.surname || '').trim(); }
   function cbVk(g) {
     var on = hcOn(); if (on) { vjLoad(); vksLoad(); }
-    var down = !!(VKS.data && !vkcAvail()), all = g.rows.length && g.rows.every(function (r) { return cbVkOk(r.p); });
+    var down = vkcDown(), all = g.rows.length && g.rows.every(function (r) { return cbVkOk(r.p); });
     var bad = g.rows.some(function (r) { var c = CB.vk[r.p.id] || ((r.p.water || {}).chk); return c && (c.err || c.ok === 0); });
     var tone = !on ? 'neutral' : down ? 'warn' : !all ? 'neutral' : bad ? 'bad' : 'ok', stx = t(!on ? 'cb_st_off' : down ? 'cb_st_down' : !all ? 'cb_st_need' : bad ? 'cb_st_bad' : 'cb_st_on');
     var h = cbLine('muted', '', t('cb_vk_what') + (on ? ' ' + t('cb_check_vk') : ''));

@@ -549,8 +549,9 @@ final class VkStatus {
   private static function write(array $j): void { @mkdir(dirname(self::file()), 0700, true); @file_put_contents(self::file(), json_encode($j, JSON_UNESCAPED_UNICODE), LOCK_EX); }
   private static function get(string $url): array {
     $t0 = microtime(true); $ch = curl_init($url);
-    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
-      CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; teplo-status/1.0)', CURLOPT_RANGE => '0-200000']);
+    // 202-а (01.12: сайт відповідав за 16–24 с — 12 с давали «не відповідає», і кнопки «у фоні» не було, хоч сайт працював): 30 с, як у роботі (VkCab::slow)
+    curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 30, CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 3,
+      CURLOPT_USERAGENT => 'Mozilla/5.0 (compatible; Lichylnyky/1.0; +' . Cfg::appUrl() . ')', CURLOPT_RANGE => '0-200000']);
     $body = curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); $err = $body === false ? curl_error($ch) : null; curl_close($ch);
     return ['code' => $code, 'body' => is_string($body) ? $body : '', 'err' => $err, 'ms' => (int)round((microtime(true) - $t0) * 1000)];
   }
@@ -563,6 +564,14 @@ final class VkStatus {
       'since' => ($c['state'] ?? null) === $state ? (int)($c['since'] ?? $now) : $now, 'everOk' => !empty($c['everOk']) || $ok, 'lastOk' => $ok ? $now : ($c['lastOk'] ?? null)];
     $j['cab'] = $c; $j['log'] = array_slice(array_merge((array)($j['log'] ?? []), [[$now, $state, (int)$r['code']]]), -144);
     self::write($j); return $c;
+  }
+  /** 202-а: робот щойно отримав від сайту Водоканалу живу сторінку (вхід, форма) — сайт працює, хоч проба й не дочекалась: стан ok одразу, не чекаючи проби (раз на 60 с). */
+  public static function alive(?int $now = null): void {
+    $now = $now ?? time(); $j = self::read(); $c = (array)($j['cab'] ?? []);
+    if (($c['state'] ?? '') === 'ok' && $now - (int)($c['lastOk'] ?? 0) < 60) return;
+    $j['cab'] = ['state' => 'ok', 'at' => $now, 'code' => 200, 'ms' => (int)($c['ms'] ?? 0), 'err' => null, 'since' => ($c['state'] ?? null) === 'ok' ? (int)($c['since'] ?? $now) : $now,
+      'everOk' => true, 'lastOk' => $now, 'via' => 'robot'];
+    self::write($j);
   }
   public static function bot(?int $now = null): array {
     $now = $now ?? time();

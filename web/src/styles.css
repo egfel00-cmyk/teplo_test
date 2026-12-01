@@ -3959,3 +3959,4 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
 .gw-px .px-sub { margin-top: 8px; }
 :root:root .field label.px-show { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 400; margin: 6px 0 0; }
 .px-field { max-width: 520px; }   /* поле — по довжині того, що вписують (GOV.UK: ширина поля підказує відповідь); блоки шаблону — на всю ширину */
+.vk-bg-was { margin: 0 0 10px; }

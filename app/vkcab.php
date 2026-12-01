@@ -118,6 +118,7 @@ final class VkCab {
         if (!in_array((int)$r['code'], [307, 308], true)) { $method = 'GET'; $body = null; }
         continue;
       }
+      if ((int)$r['code'] === 200 && !self::$http && class_exists('VkStatus')) { try { VkStatus::alive(); } catch (Throwable $e) {} }   // 202-а: сайт відповів роботу — він працює
       return $r + ['url' => $url];
     }
     throw new HttpError(424, 'cab_changed', ['human' => self::h('changed')]);

@@ -67,7 +67,8 @@ const cab = (state) => { const n = Math.floor(Date.now() / 1000); fs.mkdirSync(D
   const p2 = await ctx.newPage(); p2.on('pageerror', e => errs.push(e.message)); await p2.goto(U + '#wrec-wnow'); await p2.waitForTimeout(1500); await p2.click('[data-key=where-water-sum]'); await p2.waitForTimeout(300);
   await p2.evaluate(() => { const s = JSON.parse(localStorage.getItem('teplo.v1')); const w = s.water.find(x => x.id === 'wnow'); w.sent = {}; delete w.vkConf; w.updatedAt = Date.now(); s.places[0].water.account = '905614'; localStorage.setItem('teplo.v1', JSON.stringify(s)); });
   await p2.reload(); await p2.waitForTimeout(1500); await p2.click('[data-key=where-water-sum]'); await p2.waitForTimeout(300);
-  ok('кабинет не открывается → блока сайта нет, команда для бота на виду', !(await p2.$('[data-key=vkc]')) && await p2.isVisible('[data-key=wsend-cmd]'));
+  // 202-а (власник 01.12: «кнопки в фоне нет, а сайт уже работает»): «не відповідає» — не причина ховати «Відправити у фоні»: черга чекає сайт сама
+  ok('сайт «не відповідає» → «Відправити у фоні» лишається, рядок «надішлемо, щойно сайт відповість»', !!(await p2.$('[data-key=vk-bg]')) && /все одно працює/.test(await p2.textContent('[data-key=vk-cab-down]').catch(() => '')), await p2.textContent('#wsend-vk').catch(() => ''));
   cab('ok'); await p2.close();
   // 04.11 (20-я сессия): показаний этого месяца ещё нет — путь «через сайт» виден сразу (раньше был только текст про бота)
   const noRec = async (fn) => { await p.evaluate((src) => { const s = JSON.parse(localStorage.getItem('teplo.v1')); const m = new Date().toISOString().slice(0, 7);
