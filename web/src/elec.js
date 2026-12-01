@@ -358,8 +358,8 @@
       c.push({ dg: dg, v: Number(dg), red: red, w: w + (/^0/.test(dg) ? 1 : 0) + (dg.length >= 5 ? 0.3 : 0) + (red ? 0.4 : 0), src: src });
     };
     // 203-я (НІК 2102-02.M2B гостя, /admin 01.12: вікно «030260» з одним голосом і 0,6 проти рядка «039260» — взяли 30260, а на барабані 39268):
-    // вікно, прочитане раз і невпевнено, слабше за рядок тексту
-    (drums || []).forEach(function (d) { if (d && d.text) add(String(d.text).replace(/\D/g, ''), d.red, 1 + (d.find || d.score || 0) + (d.sure ? 0.3 : 0) - ((d.votes || 0) < 2 && (d.score || 0) < 0.7 ? 1 : 0), 'drum'); });
+    // вікно, прочитане невпевнено (< 0,7; те саме фото в Chrome — «046620», 0,52, два голоси), слабше за рядок тексту
+    (drums || []).forEach(function (d) { if (d && d.text) add(String(d.text).replace(/\D/g, ''), d.red, 1 + (d.find || d.score || 0) + (d.sure ? 0.3 : 0) - ((d.score || 0) < 0.7 ? 1 : 0), 'drum'); });
     (lines || []).forEach(function (l) {
       var tx = String((l && (l.text || l.t)) || l || '').replace(/\s+/g, ''), m = tx.match(/(^|\D)(0{1,3}\d{3,5})(\d?)(?=\D|$)/g);
       (m || []).forEach(function (x) { var d = x.replace(/\D/g, ''); if (d.length >= 6 && d.length <= 7 && /^0/.test(d)) add(d.length === 7 ? d.slice(0, 6) : d, d.length === 7 ? d.slice(6) : '', 1.6, 'line'); });
