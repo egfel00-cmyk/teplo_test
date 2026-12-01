@@ -224,9 +224,10 @@
     // 100 000 м³ и больше на квартирном (и домовом) водомере не бывает — «1» перед нулём отбрасываем
     // 203-я (газ GMS-ARSENAL G2.5, /admin 30.11: «10172» + ролик, не впізнаний у кінці; людина вписала 1720): невпізнаний ролик за текстом —
     // теж ролик вікна: «1» кромки + «0172» + «?» = 6 роликів, а чорних 5 — «1» кромку відкидаємо й місця роликів зсуваємо
-    var hsh = 0, tailMiss = (d.half || []).filter(function (x) { return x && x.i >= dg.length && (x.d === null || x.d === undefined); }).length;
+    // Той самий знімок у Chrome: «101720» — нуль у кінці впізнано парою (half з d) — теж кромка: рахуємо всі ролики, і впізнані на переході
+    var hsh = 0, miss0 = (d.half || []).filter(function (x) { return x && (x.d === null || x.d === undefined); }).length, h0 = (d.half || []).some(function (x) { return x && x.i <= 1; });
     if (dg.length >= 6 && /^10/.test(dg) && !(d.half && d.half.length)) dg = dg.slice(1);
-    else if (dg.length >= 5 && tailMiss && dg.length + tailMiss >= 6 && /^10/.test(dg)) { dg = dg.slice(1); hsh = 1; }
+    else if (dg.length >= 5 && d.half && d.half.length && !h0 && dg.length + miss0 >= 6 && /^10/.test(dg)) { dg = dg.slice(1); hsh = 1; }
     // литры: красные цифры, совпавшие в двух обработках из трёх (redSure) — до 3 штук, подряд с начала
     var frac = String(d.redSure || '').replace(/\D/g, '').slice(0, 3);
     // меньше цифр, чем роликов, и начало окна видно (ведущий ноль) — последний ролик между цифрами
