@@ -142,7 +142,7 @@ final class HtmSvc {
     $jobs = Db::q('SELECT * FROM cab_jobs WHERE user_id = ? AND prov = ? ORDER BY id DESC LIMIT 12', [$uid, self::PROV])->fetchAll();
     return ['connected' => (bool)$c, 'login' => $c['login'] ?? null, 'state' => $c['state'] ?? null, 'accounts' => self::pubAccs((array)($info['accounts'] ?? [])),
       'phone' => $ex['phone'] ?? '', 'auto' => !empty($ex['auto']), 'autoDelay' => self::autoDelay(), 'since' => $c['created_at'] ?? null, 'checkedAt' => $c['checked_at'] ?? null, 'jobs' => array_map([self::class, 'pubJob'], $jobs),
-      'forms' => (object)($info['forms'] ?? []), 'hot' => (object)($info['hot'] ?? [])] + self::placesSt($uid) + self::sharedSt($uid);
+      'forms' => (object)($info['forms'] ?? []), 'hot' => (object)($info['hot'] ?? [])] + self::placesSt($uid) + self::sharedSt($uid) + self::accsSt($uid);
   }
   /** 182-а: свої входи ХТМ окремих квартир: {places: {pid: {login, state, accounts, phone, auto, since, checkedAt, forms, hot}}}. */
   private static function placesSt(int $uid): array {
@@ -647,21 +647,135 @@ final class HtmSvc {
     if (!$out) throw self::fail(422, 'hot_bad');
     return $out;
   }
-  /** 200-а (власник 01.12: «в одній квартирі — логін і пароль, в іншій — рахунок і прізвище; має бути куди ввести й те, й те»): POST /api/cab/htm/acccheck {acc, sur} —
-   *  перевірити «Вхід за особовим рахунком» ХТМ, нічого не вносячи: увійти, відкрити розділ гарячої (лише читання), вийти. Рахунок і прізвище не зберігаємо —
-   *  вони в даних квартири людини. → {ok, acc, hot: {found, open, n, closed?}} | 422 bad_acc / hot_sur | 409 acc_closed | 424 down */
+  /** 200-а (власник 01.12: «в одній квартирі — логін і пароль, в іншій — рахунок і прізвище; має бути куди ввести й те, й те»): POST /api/cab/htm/acccheck {acc, sur, place} —
+   *  перевірити «Вхід за особовим рахунком» ХТМ, нічого не вносячи: увійти, відкрити розділи гарячої й тепла (лише читання), вийти.
+   *  201-а (власник 01.12: «чтобы был доступ в фоне — проверка и статусы соединения тоже»): з {place} рахунок і прізвище квартири й підсумок лежать на сервері (htm_acc) —
+   *  cron перевіряє вхід сам раз на добу (bg), статус бачать усі пристрої (GET /api/cab/htm → accs). Рахунок і прізвище — не секрет (є на квитанції).
+   *  → {ok, acc, hot: {found, open, n, closed?}, heat: {found, open} | null, at} | 422 bad_acc / hot_sur | 409 acc_closed | 424 down */
   public static function accCheck(int $uid, array $in): array {
     self::lang($in);
     $acc = preg_replace('/\D/', '', (string)($in['acc'] ?? '')); if (strlen($acc) < 5 || strlen($acc) > 14) throw self::fail(422, 'hot_acc');
-    $sur = self::sur((string)($in['sur'] ?? ''));
+    $sur = self::sur((string)($in['sur'] ?? '')); $pid = self::pidOf($in['place'] ?? '');
     self::limit($uid);
-    [$cab] = self::enterAcc($uid, $acc, $sur, 'acccheck');
-    try { $hp = $cab->hot($acc, $sur); }
-    catch (CabErr $e) { self::diag(['op' => 'acccheck', 'user' => $uid, 'result' => $e->err, 'steps' => $cab->w->steps]); throw self::cabErr($e); }
+    try { $r = self::accProbe($uid, $acc, $sur, 'acccheck'); }
+    catch (HttpError $e) { if ($pid !== '') self::accSave($uid, $pid, $acc, $sur, self::accFail($e)); throw $e; }
+    if ($pid !== '') self::accSave($uid, $pid, $acc, $sur, $r);
+    return ['ok' => true, 'acc' => $acc, 'hot' => $r['hot'], 'heat' => $r['heat'], 'at' => $r['at']];
+  }
+  /** Увійти за рахунком і прізвищем, прочитати гарячу й тепло (лише читання), вийти. → {ok: 1, hot, heat, at}; не впустив — HttpError. */
+  private static function accProbe(int $uid, string $acc, string $sur, string $op): array {
+    [$cab] = self::enterAcc($uid, $acc, $sur, $op); $heat = null;
+    try {
+      $hp = $cab->hot($acc, $sur);
+      // 201-а: чи відкривається тепло цим входом — щоб сказати людині, що цим способом надсилаємо (тепло поки лише входом e-mail — дивимось, чи можна)
+      try { $h = $cab->heat($acc, $sur); $heat = ['found' => (bool)($h['meter'] || $h['base'] || $h['journal'] || $h['open'] || $h['closed']), 'open' => (bool)$h['open']]; }
+      catch (CabErr $e) { if ($e->err === 'captcha') throw $e; $heat = ['found' => false, 'open' => false]; }
+    }
+    catch (CabErr $e) { self::diag(['op' => $op, 'user' => $uid, 'result' => $e->err, 'steps' => $cab->w->steps]); throw self::cabErr($e); }
     finally { $cab->logout(); }
     $v = ['found' => (bool)$hp['found'], 'open' => (bool)$hp['open'], 'n' => count((array)$hp['vals'])] + ($hp['closed'] ? ['closed' => true] : []);
-    self::diag(['op' => 'acccheck', 'user' => $uid, 'result' => 'ok', 'hot' => HtmCab::hotShape($hp), 'steps' => $cab->w->steps]);
-    return ['ok' => true, 'acc' => $acc, 'hot' => $v, 'at' => time()];
+    self::diag(['op' => $op, 'user' => $uid, 'result' => 'ok', 'hot' => HtmCab::hotShape($hp), 'heat' => $heat, 'steps' => $cab->w->steps]);
+    return ['ok' => 1, 'hot' => $v, 'heat' => $heat, 'at' => time()];
+  }
+  private static function accFail(HttpError $e): array { $c = preg_replace('/^cab_/', '', $e->err); return ['ok' => 0, 'code' => $c === 'rate_limited' ? 'down' : $c, 'human' => mb_substr((string)($e->extra['human'] ?? ''), 0, 300), 'at' => time()]; }
+  public static function accTable(): void {
+    static $done = null; $pdo = Db::pdo(); if ($done === spl_object_id($pdo)) return; $done = spl_object_id($pdo);
+    $tail = Db::driver() !== 'sqlite' ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : '';
+    $pdo->exec("CREATE TABLE IF NOT EXISTS htm_acc (user_id INT NOT NULL, pid VARCHAR(40) NOT NULL, acc VARCHAR(16) NOT NULL, sur VARCHAR(40) NOT NULL, res TEXT NULL, checked_at INT NOT NULL DEFAULT 0, lang CHAR(2) NOT NULL DEFAULT 'uk', PRIMARY KEY (user_id, pid))$tail");
+  }
+  private static function accSave(int $uid, string $pid, string $acc, string $sur, array $res): void {
+    self::accTable();
+    Db::q('DELETE FROM htm_acc WHERE user_id = ? AND pid = ?', [$uid, $pid]);
+    Db::q('INSERT INTO htm_acc (user_id, pid, acc, sur, res, checked_at, lang) VALUES (?, ?, ?, ?, ?, ?, ?)', [$uid, $pid, $acc, mb_strtoupper($sur), json_encode($res, JSON_UNESCAPED_UNICODE), (int)$res['at'], self::$lang]);
+  }
+  /** POST /api/cab/htm/accoff {place} — людина прибрала рахунок і прізвище квартири: фоном більше не перевіряємо. */
+  public static function accOff(int $uid, array $in): array {
+    self::accTable(); $pid = self::pidOf($in['place'] ?? '');
+    if ($pid !== '') Db::q('DELETE FROM htm_acc WHERE user_id = ? AND pid = ?', [$uid, $pid]);
+    return ['ok' => true];
+  }
+  /** Статус входів за рахунком квартир: {pid: {a, s, ok, code?, human?, hot?, heat?, at}} (a/s — щоб застосунок знав, що це саме ті дані). */
+  private static function accsSt(int $uid): array {
+    try { self::accTable(); $rows = Db::q('SELECT * FROM htm_acc WHERE user_id = ?', [$uid])->fetchAll(); } catch (Throwable $e) { return []; }
+    $o = []; foreach ($rows as $r) $o[(string)$r['pid']] = ['a' => (string)$r['acc'], 's' => (string)$r['sur']] + self::js($r['res']);
+    return $o ? ['accs' => $o] : [];
+  }
+
+  // ---------- 201-а: фонова перевірка входів ХТМ (власник 01.12: «доступ в фоне — проверка и статусы соединения тоже») ----------
+  // Раз на добу кожен вхід e-mail (основний і квартир) і кожен вхід за рахунком — лише читання: увійти, рахунки, розділ гарячої, вийти.
+  // Пароль перестав підходити / вхід за рахунком закрили — одне повідомлення в Telegram (лише на зміну стану). 7–22 за Києвом, не частіше входу на 2 хвилини.
+  const BG_AGE = 20 * 3600, BG_RETRY = 3 * 3600;
+  public static function bgFile(): string { return Cfg::data() . '/cache/htm_bg.json'; }
+  private static function bgState(): array { $j = json_decode((string)@file_get_contents(self::bgFile()), true); return is_array($j) ? $j : []; }
+  private static function bgPut(string $k, array $v): void {
+    $j = self::bgState(); $j['t'][$k] = $v; $j['at'] = time();
+    $lim = time() - 40 * 86400; $j['t'] = array_filter((array)$j['t'], fn($x) => (int)($x['at'] ?? 0) > $lim);
+    @mkdir(dirname(self::bgFile()), 0700, true); @file_put_contents(self::bgFile(), json_encode($j, JSON_UNESCAPED_UNICODE), LOCK_EX);
+  }
+  /** → [ключ, підсумок] або null (нічого не настав час перевіряти / не та година). */
+  public static function bg(?int $now = null): ?array {
+    $now = $now ?? time(); $hr = (int)Gpv::kyiv($now)->format('G'); if ($hr < 7 || $hr >= 22) return null;
+    $st = (array)(self::bgState()['t'] ?? []); $due = function (string $k, int $checked) use ($st, $now) { $t = (int)($st[$k]['at'] ?? 0); return $checked < $now - self::BG_AGE && $t < $now - self::BG_RETRY; };
+    foreach (Db::q("SELECT * FROM cab_creds WHERE prov = ? OR prov LIKE 'hp%' ORDER BY checked_at", [self::PROV])->fetchAll() as $c) {
+      if ($c['state'] === 'bad_login') continue;   // пароль уже не підходить — чекаємо, поки людина впише новий
+      $k = 'c' . $c['user_id'] . ':' . $c['prov']; if (!$due($k, (int)(strtotime((string)$c['checked_at']) ?: 0))) continue;
+      $r = self::bgCab($c); self::bgPut($k, ['at' => $now, 'r' => $r]); return [$k, $r];
+    }
+    try { self::accTable(); $rows = Db::q('SELECT * FROM htm_acc ORDER BY checked_at')->fetchAll(); } catch (Throwable $e) { $rows = []; }
+    foreach ($rows as $a) {
+      $res = self::js($a['res']); if (!empty($res['code']) && in_array($res['code'], ['bad_acc', 'hot_sur', 'acc_closed'], true)) continue;   // людина має виправити — фоном не стукаємо
+      $k = 'a' . $a['user_id'] . ':' . $a['pid']; if (!$due($k, (int)$a['checked_at'])) continue;
+      $r = self::bgAcc($a, $res); self::bgPut($k, ['at' => $now, 'r' => $r]); return [$k, $r];
+    }
+    return null;
+  }
+  private static function bgCab(array $c): string {
+    $uid = (int)$c['user_id']; $pv = (string)$c['prov']; $ex = self::js($c['extra']); self::$lang = ($ex['lang'] ?? '') === 'ru' ? 'ru' : 'uk';
+    $accs = (array)(self::js($c['info'])['accounts'] ?? []);
+    try { [$cab] = self::enter($uid, (string)($accs[0]['acc'] ?? ''), 'bgcheck', $pv); }
+    catch (HttpError $e) {
+      $code = preg_replace('/^cab_/', '', $e->err);
+      if ($code === 'relogin') self::bgTell($uid, (string)($ex['place'] ?? ''), 'login', (string)$c['login']);
+      return in_array($code, ['no_acc', 'pick_acc', 'no_accs'], true) ? 'ok' : $code;   // увійшли, а рахунок змінився — вхід працює
+    }
+    try { foreach (array_slice((array)(self::js((string)(self::creds($uid, $pv)['info'] ?? ''))['accounts'] ?? []), 0, 3) as $a) { try { self::hotMemo($uid, (string)$a['acc'], $cab->hot((string)$a['acc'], (string)$a['sur']), $pv); } catch (CabErr $e) { if ($e->err === 'captcha') break; } } }
+    finally { $cab->logout(); }
+    self::diag(['op' => 'bgcheck', 'user' => $uid, 'result' => 'ok', 'place' => $pv !== self::PROV ?: null]);
+    return 'ok';
+  }
+  private static function bgAcc(array $a, array $was): string {
+    $uid = (int)$a['user_id']; $pid = (string)$a['pid']; self::$lang = ($a['lang'] ?? '') === 'ru' ? 'ru' : 'uk';
+    try { $r = self::accProbe($uid, (string)$a['acc'], (string)$a['sur'], 'bgacc'); }
+    catch (HttpError $e) {
+      $f = self::accFail($e);
+      if ($f['code'] === 'down' || $f['code'] === 'net' || $f['code'] === 'captcha') return $f['code'];   // сайт не відповів — статус лишаємо, спробуємо пізніше
+      self::accSave($uid, $pid, (string)$a['acc'], (string)$a['sur'], $f);
+      if (!empty($was['ok'])) self::bgTell($uid, $pid, $f['code'] === 'acc_closed' ? 'closed' : 'acc', (string)$a['acc']);
+      return $f['code'];
+    }
+    self::accSave($uid, $pid, (string)$a['acc'], (string)$a['sur'], $r);
+    return 'ok';
+  }
+  /** Telegram (або пуш) — вхід ХТМ квартири перестав працювати: що сталося й де виправити. Лише раз на зміну стану (викликають на переході). */
+  private static function bgTell(int $uid, string $pid, string $what, string $who): void {
+    $ru = self::$lang === 'ru';
+    $txt = $what === 'login' ? ($ru ? "🔑 Пароль от кабинета ХТМ ($who) больше не подходит — мы проверяем вход каждый день. Впишите новый пароль в «передай»: квартира → ХТМ → «Данные для входа»."
+                                    : "🔑 Пароль від кабінету ХТМ ($who) більше не підходить — ми перевіряємо вхід щодня. Впишіть новий пароль у «передай»: квартира → ХТМ → «Дані для входу».")
+      : ($what === 'closed' ? ($ru ? "🔒 ХТМ закрыл вход по лицевому счёту $who — так бывает после регистрации в кабинете. Впишите e-mail и пароль кабинета ХТМ в «передай»: квартира → ХТМ → «Данные для входа»."
+                                   : "🔒 ХТМ закрив вхід за особовим рахунком $who — так буває після реєстрації в кабінеті. Впишіть e-mail і пароль кабінету ХТМ у «передай»: квартира → ХТМ → «Дані для входу».")
+        : ($ru ? "⚠️ Сайт ХТМ больше не пускает по лицевому счёту $who и фамилии. Проверьте их в «передай»: квартира → ХТМ → «Данные для входа»."
+               : "⚠️ Сайт ХТМ більше не пускає за особовим рахунком $who і прізвищем. Перевірте їх у «передай»: квартира → ХТМ → «Дані для входу»."));
+    if (class_exists('Push', false) && Push::has($uid)) { Push::alert($uid, $txt, 'heat', $pid); return; }
+    $tg = Db::one("SELECT external_id FROM user_identities WHERE user_id = ? AND type = 'telegram'", [$uid]); if (!$tg || !Cfg::get('bot_token')) return;
+    $p = ['chat_id' => $tg['external_id'], 'text' => $txt];
+    if (Cfg::appUrlKnown()) $p['reply_markup'] = ['inline_keyboard' => [[['text' => $ru ? 'Открыть «передай»' : 'Відкрити «передай»', 'web_app' => ['url' => Cfg::appUrl() . '?go=heat' . ($pid !== '' ? '&place=' . rawurlencode($pid) : '')]]]]];
+    try { Telegram::call('sendMessage', $p); } catch (Throwable $e) {}
+  }
+  /** /api/health → htmcab.bg: скільки входів перевірено фоном за добу і чим скінчилось (без людей). */
+  public static function bgSum(): array {
+    $j = self::bgState(); $n = []; $day = time() - 86400; foreach ((array)($j['t'] ?? []) as $k => $v) if ((int)($v['at'] ?? 0) > $day) { $kk = $k[0] . ' ' . ($v['r'] ?? '?'); $n[$kk] = ($n[$kk] ?? 0) + 1; }
+    $na = 0; try { self::accTable(); $na = (int)(Db::one('SELECT COUNT(*) AS c FROM htm_acc')['c'] ?? 0); } catch (Throwable $e) {}
+    return ['at' => isset($j['at']) ? gmdate('c', (int)$j['at']) : null, 'day' => (object)$n, 'accs' => $na];
   }
   /** POST /api/cab/htm/hot {acc?, rid, place, date, items: [{sn, value, name}], lang} — «Відправити у фоні» гарячої в кабінет ХТМ: у чергу, cron внесе за хвилину.
    *  Те саме (дата й цифри) вже в черзі чи прийнято — повертаємо його. */
@@ -948,7 +1062,7 @@ final class HtmSvc {
     try { foreach (Db::q('SELECT status, COUNT(*) AS c FROM cab_jobs WHERE prov = ? GROUP BY status', [self::PROV])->fetchAll() as $x) $jobs[$x['status']] = (int)$x['c']; } catch (Throwable $e) {}
     $cr = 0; $cp = 0; try { $cr = (int)(Db::one('SELECT COUNT(*) AS c FROM cab_creds WHERE prov = ?', [self::PROV])['c'] ?? 0); $cp = (int)(Db::one("SELECT COUNT(*) AS c FROM cab_creds WHERE prov LIKE 'hp%'")['c'] ?? 0); } catch (Throwable $e) {}
     $lk = self::lookState(); $look = $lk ? ['v' => (int)($lk['v'] ?? 0), 'at' => gmdate('c', (int)($lk['at'] ?? 0)), 'res' => (array)($lk['res'] ?? []), 'tries' => (int)($lk['tries'] ?? 0)] : null;
-    return ['n' => (object)$n, 'lastUser' => $last ? gmdate('c', $last) : null, 'connected' => $cr, 'placeCabs' => $cp, 'jobs' => (object)$jobs, 'form' => $form, 'seen' => $seen, 'lastSend' => $lastSend, 'lastErr' => $lastErr, 'look' => $look, 'explore' => $explore, 'archive' => $archive, 'hot' => $hot];
+    return ['n' => (object)$n, 'lastUser' => $last ? gmdate('c', $last) : null, 'connected' => $cr, 'placeCabs' => $cp, 'jobs' => (object)$jobs, 'form' => $form, 'seen' => $seen, 'lastSend' => $lastSend, 'lastErr' => $lastErr, 'look' => $look, 'explore' => $explore, 'archive' => $archive, 'hot' => $hot, 'bg' => self::bgSum()];
   }
 }
 

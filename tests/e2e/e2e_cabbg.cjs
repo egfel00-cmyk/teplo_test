@@ -70,7 +70,7 @@ const php = code => execFileSync('php', ['-r', `define('TEPLO',1); foreach (['co
   // 5. вода: «Відправити у фоні» → очередь сервера → cron → «передано» (підтверджено сайтом)
   // 182-а: у записі з гарячою (Харків) — окремі рядки ХТМ і Водоканалу, у кожного своя кнопка (gw-bg-vk), не стара «vk-bg»
   await p.goto(U + '#wrec-wnow'); await wait(1500); if (!(await p.$eval('[data-key=where-water]', d => d.open).catch(() => true))) await p.click('[data-key=where-water-sum]'); await wait(400);
-  ok('вода: рядок Водоканалу — своя «Надіслати у Водоканал» (btn dest-bg), що надішлемо — гаряча й холодна', (await p.$eval('[data-key=gw-bg-vk]', x => x.className).catch(() => '')) === 'btn dest-bg' && /гаряча 176.*холодна 440/.test(await txt('[data-key=gw-what-vk]')), await txt('[data-key=gw-what-vk]'));
+  ok('вода: рядок Водоканалу — своя «Надіслати у Водоканал» (btn dest-bg), що надішлемо — гаряча й холодна', (await p.$eval('[data-key=gw-bg-vk]', x => x.className).catch(() => '')) === 'btn dest-bg' && /гаряча 176.*холодна 440/.test(await txt('[data-key=gw-what-vk]')), await txt('[data-key=gw-vk]'));
   if (process.env.SHOT) { const el = await p.$('[data-key=where-water]'); if (el) await el.screenshot({ path: '/tmp/bg_water.png' }); }
   await p.click('[data-key=gw-bg-vk]'); await wait(1500);
   s = await st(); let w = s.water.find(x => x.id === 'wnow');

@@ -496,6 +496,7 @@ final class Api {
       case 'POST /api/cab/htm/now': if (!$user) throw new HttpError(401, 'unauthorized'); return HtmSvc::now((int)$user['id'], $in);
       case 'POST /api/cab/htm/hot': if (!$user) throw new HttpError(401, 'unauthorized'); return HtmSvc::hotQueue((int)$user['id'], $in);
       case 'POST /api/cab/htm/acccheck': if (!$user) throw new HttpError(401, 'unauthorized'); return HtmSvc::accCheck((int)$user['id'], $in);   // 200-а: вхід за рахунком і прізвищем — перевірити
+      case 'POST /api/cab/htm/accoff': if (!$user) throw new HttpError(401, 'unauthorized'); return HtmSvc::accOff((int)$user['id'], $in);   // 201-а: прибрали рахунок і прізвище — фоном не перевіряти
       case 'POST /api/cab/forget': if (!$user) throw new HttpError(401, 'unauthorized'); return ($in['prov'] ?? '') === 'vk' ? VkSvc::forget((int)$user['id']) : HtmSvc::forget((int)$user['id'], $in);
       case 'POST /api/bot/card': if (!$user) throw new HttpError(401, 'unauthorized'); return BotCard::result((int)$user['id'], $in);
       case 'GET /api/lb': if (!$user) throw new HttpError(401, 'unauthorized'); return LocalBot::status((int)$user['id'], $r->query());
@@ -611,7 +612,7 @@ final class Api {
     if (class_exists('Share', false)) Share::forget($uid);   // 179-я: вийти зі спільних квартир; де власник — прибрати в інших
     foreach (['sessions', 'user_identities', 'user_state', 'user_state_hist', 'cab_creds', 'cab_jobs', 'relay_jobs', 'link_tokens', 'tg_logins', 'pw_resets',
       'bot_cards', 'bot_inbox', 'consents', 'events', 'visits', 'reminders_sent', 'reminder_snooze', 'mail_optout', 'mail_log', 'vk_events', 'vk_replies',
-      'recog_reports', 'photos', 'docs', 'audit_log', 'share_members', 'push_tokens', 'push_sent'] as $t) {
+      'recog_reports', 'photos', 'docs', 'audit_log', 'share_members', 'push_tokens', 'push_sent', 'htm_acc'] as $t) {
       try { Db::q("DELETE FROM $t WHERE user_id = ?", [$uid]); } catch (\Throwable $e) { /* таблиці ще немає */ }
     }
     try { Db::q('UPDATE feedback SET user_id = NULL, contact = ? WHERE user_id = ?', ['', $uid]); } catch (\Throwable $e) { /* відгуки лишаються без імені */ }

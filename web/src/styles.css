@@ -3880,3 +3880,82 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
 .ok-ink.hw-use, .hw-why.ok-ink { color: var(--c-ok-ink, var(--c-ok)); }
 .hw-ways .gw-acc-in { margin: 8px 0 0; }
 :root:root .hw-acts .linkbtn.danger-ink { color: var(--c-bad-ink); font-weight: 500; }
+
+/* ===== 201-а: кнопка ≠ поле (власник 01.12: «кнопки похожи на формы, формы на кнопки — как попало») =====
+   Поле — фон поля й рамка; кнопка — заливка БЕЗ рамки (як уже в «Теплому графіті» C3), у всіх темах; галочки-згоди й чипи — без рамки поля. */
+:root { --fill-btn: rgba(36, 34, 30, .065); --fill-btn-h: rgba(36, 34, 30, .11); }
+:root[data-theme="dark"] { --fill-btn: rgba(255, 255, 255, .10); --fill-btn-h: rgba(255, 255, 255, .16); }
+:root:root .btn.sec { background: var(--fill-btn); border-color: transparent; box-shadow: none; }
+:root:root .btn.sec:hover { background: var(--fill-btn-h); border-color: transparent; }
+:root:root .chip { background: var(--fill-btn); border-color: transparent; }
+@media (hover: hover) { :root:root .chip:hover { background: var(--fill-btn-h); } }
+:root:root .hc-consent { background: transparent; border: 0; padding: 8px 0; border-radius: 0; }
+
+/* ===== 201-а: один шаблон «Передача постачальнику» (pxPage у app.js): шапка й стан → що надсилаємо → перевірено → дані для входу → налаштування → відв’язати ===== */
+.px-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.px-org { margin: 0; font-weight: 600; min-width: 0; }
+.px-pill svg, .px-pill .px-ring { flex: none; }
+:root:root .px-sub { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--c-ink-2); margin: 20px 0 6px; }
+.px-sends, .px-opts { list-style: none; margin: 0; padding: 0; }
+.px-send { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; border-top: 1px solid var(--c-line); }
+.px-send:first-child { border-top: 0; padding-top: 2px; }
+.px-send .px-k { flex: none; box-sizing: content-box; padding: 6px; border-radius: 10px; background: color-mix(in srgb, currentColor 13%, transparent); }
+.px-send-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.px-line { display: flex; gap: 6px; align-items: flex-start; margin: 0; font-size: var(--fs-s); line-height: 1.4; }
+.px-line > svg, .px-line > .px-ring { flex: none; margin-top: 2px; }
+.px-c-ok { color: var(--c-ok-ink, var(--c-ok)); }
+.px-c-bad { color: var(--c-bad-ink, var(--c-bad)); }
+.px-c-warn { color: var(--c-warn-ink, var(--c-warn)); }
+.px-c-info { color: var(--c-info); }
+.px-c-neutral { color: var(--c-ink-2); }
+.px-ring { display: inline-block; width: 12px; height: 12px; margin: 2px; border-radius: 50%; border: 2px solid currentColor; box-sizing: border-box; }
+.px-alt { color: var(--c-ink-2); }
+.px-alt a { white-space: nowrap; }
+.px-chk { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 12px 0 0; padding: 12px 0 0; border-top: 1px solid var(--c-line); }
+.px-chk p { margin: 0; flex: 1 1 220px; }
+.px-chk .btn { margin: 0; }
+.px-form { margin: 0; }
+.px-lead { margin: 0 0 4px; }
+.px-way { border: 0; margin: 0; padding: 14px 0 2px; min-inline-size: 0; border-top: 1px solid var(--c-line); }
+.px-lead + .px-way, .px-sub + .px-way { border-top: 0; padding-top: 6px; }
+.px-way > legend { float: left; width: 100%; padding: 0; margin: 0 0 12px; }
+.px-way > legend + * { clear: both; }
+.px-way-h { display: flex; gap: 10px; align-items: flex-start; }
+.px-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 14px/1 var(--font); background: var(--fill-btn-h); color: var(--c-ink); }
+.px-way-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.px-field { margin: 0 0 14px; }
+.px-field > label { display: block; font-weight: 600; margin: 0 0 4px; }
+.px-hint { margin: 0 0 6px; color: var(--c-ink-2); font-size: var(--fs-s); }
+.px-ferr { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 6px; color: var(--c-bad-ink, var(--c-bad)); font-weight: 600; font-size: var(--fs-s); }
+.px-ferr svg { flex: none; margin-top: 2px; }
+:root:root .px-bad .ctl { border-color: var(--c-bad); box-shadow: inset 0 0 0 1px var(--c-bad); }
+.px-show { display: inline-flex; gap: 8px; align-items: center; min-height: 36px; margin-top: 4px; cursor: pointer; }
+.px-show input { width: 20px; height: 20px; margin: 0; }
+.px-wst { margin: 0 0 10px; }
+.px-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: -4px 0 12px; }
+.px-err { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--c-bad-soft); color: var(--c-bad-ink, var(--c-bad)); font-weight: 500; }
+.px-err svg { flex: none; margin-top: 2px; }
+.px-act { margin: 12px 0 0; }
+.px-act .btn { width: 100%; margin: 0; }
+@media (min-width: 600px) { .px-act .btn { width: auto; min-width: 260px; } }
+.px-note { margin: 10px 0 0; }
+.px-opt { border-top: 1px solid var(--c-line); }
+.px-opt:first-child { border-top: 0; }
+.px-sw-l { display: flex; align-items: center; gap: 14px; padding: 10px 0; cursor: pointer; }
+.px-sw-t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.px-sw { flex: none; appearance: none; -webkit-appearance: none; width: 50px; height: 30px; margin: 0; border-radius: 15px; position: relative; cursor: pointer;
+  background: color-mix(in srgb, var(--c-ink) 30%, transparent); transition: background-color .15s; }
+.px-sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .15s; }
+.px-sw:checked { background: var(--c-ok); }
+.px-sw:checked::after { transform: translateX(20px); }
+.px-sw:disabled { opacity: .5; cursor: default; }
+.px-sw:focus-visible { outline: 2px solid var(--c-info); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .px-sw, .px-sw::after { transition: none; } }
+.px-last { margin: 12px 0 0; }
+.px-more { margin-top: 12px; }
+.px-off { margin: 16px 0 0; padding-top: 12px; border-top: 1px solid var(--c-line); }
+.px-off .btn { margin: 0; }
+.gw-px { margin-top: 4px; }
+.gw-px .px-sub { margin-top: 8px; }
+:root:root .field label.px-show { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 400; margin: 6px 0 0; }
+.px-field { max-width: 520px; }   /* поле — по довжині того, що вписують (GOV.UK: ширина поля підказує відповідь); блоки шаблону — на всю ширину */

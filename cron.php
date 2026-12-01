@@ -64,6 +64,8 @@ try { $vb = VkBills::cron(); if ($vb) $beat['vkBills'] = ['at' => gmdate('c'), '
 // квитанции ХТМ в фоне, без человека: у кого подключён кабинет ХТМ — каждый день 7–22 по Киеву, один вход за минуту, только чтение (HtmBills; /api/health → htmBills)
 // в одну минуту с Водоканалом не ходим: та минута уже занята входом на сайт Водоканала
 try { if (empty($vb)) { $hb = HtmBills::cron(); if ($hb) $beat['htmBills'] = ['at' => gmdate('c'), 'res' => $hb[0][1]]; } } catch (Throwable $e) { error_log('teplo htm bills: ' . $e->getMessage()); }
+// 201-а: вхід ХТМ квартир (e-mail і за рахунком) — фоном раз на добу, лише читання; не в ту хвилину, що квитанції (HtmSvc::bg; /api/health → htmcab.bg)
+try { if (empty($vb) && empty($hb) && (int)gmdate('i') % 2 === 0) { $hg = HtmSvc::bg(); if ($hg) $beat['htmBg'] = ['at' => gmdate('c'), 'res' => $hg[1]]; } } catch (Throwable $e) { error_log('teplo htm bg: ' . $e->getMessage()); }
 // графики отключений света (ГПВ Харьковоблэнерго) — раз в 10 минут; утром (7–12 по Киеву) — сегодняшний график в Telegram
 if ((int)gmdate('i') % 10 === 5) {
   try { Gpv::probeSite(); } catch (Throwable $e) { error_log('teplo gpv site: ' . $e->getMessage()); }

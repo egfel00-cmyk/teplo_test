@@ -374,5 +374,30 @@ ok('200: acccheck чуже прізвище — 422 bad_acc словами', $r-
 $r = $b->req('POST', '/api/cab/htm/acccheck', ['acc' => '12', 'sur' => 'Тестовий', 'lang' => 'uk']); ok('200: acccheck без рахунку — 422 hot_acc', $r->status === 422 && ($r->body['error'] ?? '') === 'cab_hot_acc', $r->body);
 stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=tpl&acclogin='); Db::q('DELETE FROM rate_limits');
 $r = $b->req('POST', '/api/cab/htm/acccheck', ['acc' => '1000000061', 'sur' => 'Тестовий', 'lang' => 'uk']); ok('200: acccheck — вхід за рахунком закритий (зареєстрований) → 409 acc_closed', $r->status === 409 && ($r->body['error'] ?? '') === 'cab_acc_closed', $r->body);
+// 201-а (власник 01.12: «чтобы был доступ в фоне — проверка и статусы соединения тоже»): рахунок і прізвище квартири — на сервері, фонова перевірка раз на добу
+Db::q('DELETE FROM rate_limits'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=tpl&acclogin=on');
+$r = $b->req('POST', '/api/cab/htm/acccheck', ['acc' => '1000000061', 'sur' => 'Тестовий', 'place' => 'p1', 'lang' => 'uk']);
+$st = $b->req('GET', '/api/cab/htm')->body; $ac = $st['accs']['p1'] ?? [];
+ok('201: acccheck {place} — підсумок на сервері: GET /api/cab/htm → accs.p1 (рахунок, прізвище великими, ok, hot, heat)', $r->status === 200 && ($ac['a'] ?? '') === '1000000061' && ($ac['s'] ?? '') === 'ТЕСТОВИЙ' && !empty($ac['ok']) && ($ac['hot']['found'] ?? null) === true && array_key_exists('heat', $ac), $ac);
+$kyiv = new DateTimeZone('Europe/Kyiv'); $day = (new DateTimeImmutable('now', $kyiv))->modify('+2 day')->setTime(10, 0)->getTimestamp(); $night = (new DateTimeImmutable('now', $kyiv))->modify('+2 day')->setTime(3, 0)->getTimestamp();
+@unlink(HtmSvc::bgFile()); Db::q('DELETE FROM rate_limits');
+ok('201: bg — уночі (3:00 за Києвом) не ходимо', HtmSvc::bg($night) === null);
+$g1 = HtmSvc::bg($day); $g2 = HtmSvc::bg($day); $g3 = HtmSvc::bg($day);
+ok('201: bg — по одному входу за виклик: спершу вхід e-mail, потім за рахунком, далі — нічого (до завтра)', ($g1[0] ?? '') === 'c' . $uid . ':htm' && ($g1[1] ?? '') === 'ok' && ($g2[0] ?? '') === 'a' . $uid . ':p1' && ($g2[1] ?? '') === 'ok' && $g3 === null, [$g1, $g2, $g3]);
+$hs = HtmSvc::summary(); ok('201: /api/health → htmcab.bg — числа без людей', ($hs['bg']['accs'] ?? 0) >= 1 && isset($hs['bg']['day']) && !str_contains(json_encode($hs['bg']), '1000000061'), $hs['bg'] ?? null);
+// прізвище стало не тим (ХТМ «перестав пускати») — фоном: стан на сервері й одне повідомлення
+Db::q("UPDATE htm_acc SET sur = 'ІВАНОВ', checked_at = 0 WHERE user_id = ? AND pid = 'p1'", [$uid]); @unlink(HtmSvc::bgFile()); $SENT = []; Db::q('DELETE FROM rate_limits');
+$g = null; for ($i = 0; $i < 3 && ($g === null || $g[0][0] !== 'a'); $i++) $g = HtmSvc::bg($day);
+$ac = $b->req('GET', '/api/cab/htm')->body['accs']['p1'] ?? [];
+ok('201: bg — вхід за рахунком перестав пускати: accs.p1.ok = 0, code bad_acc; Telegram «⚠️ Сайт ХТМ більше не пускає … Перевірте їх у «передай»»', ($g[1] ?? '') === 'bad_acc' && empty($ac['ok']) && ($ac['code'] ?? '') === 'bad_acc' && isset($SENT[0]) && str_contains($SENT[0]['text'], 'більше не пускає') && str_contains($SENT[0]['text'], '1000000061'), [$g, $ac, $SENT]);
+@unlink(HtmSvc::bgFile()); $SENT = []; $g = HtmSvc::bg($day); $g = $g && $g[0][0] === 'c' ? HtmSvc::bg($day) : $g;
+ok('201: bg — «не пускає» людина має виправити сама: фоном більше не стукаємо й не пишемо вдруге', $g === null && !$SENT, [$g, $SENT]);
+$r = $b->req('POST', '/api/cab/htm/accoff', ['place' => 'p1']); $st = $b->req('GET', '/api/cab/htm')->body;
+ok('201: accoff — прибрали рахунок і прізвище квартири: на сервері їх більше немає', $r->status === 200 && !isset($st['accs']['p1']), $st['accs'] ?? null);
+// пароль змінили на сайті ХТМ — фоном: стан bad_login і одне повідомлення
+Db::q("UPDATE cab_creds SET secret = ?, checked_at = ? WHERE user_id = ? AND prov = 'htm'", [CabVault::enc('wrong-now'), '2020-01-01T00:00:00+00:00', $uid]); @unlink(HtmSvc::bgFile()); $SENT = []; Db::q('DELETE FROM rate_limits');
+$g = HtmSvc::bg($day); $row = Db::one("SELECT state FROM cab_creds WHERE user_id = ? AND prov = 'htm'", [$uid]);
+ok('201: bg — пароль перестав підходити: state bad_login, Telegram «🔑 Пароль від кабінету ХТМ … більше не підходить»', ($g[1] ?? '') === 'relogin' && ($row['state'] ?? '') === 'bad_login' && isset($SENT[0]) && str_contains($SENT[0]['text'], 'більше не підходить'), [$g, $row, $SENT]);
+@unlink(HtmSvc::bgFile()); $SENT = []; ok('201: bg — bad_login більше не перевіряємо (чекаємо нового пароля)', HtmSvc::bg($day) === null && !$SENT);
 stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=&acclogin='); Db::q('DELETE FROM rate_limits'); Db::q('DELETE FROM cab_jobs');
 echo "\nИтог: $pass OK, $fail FAIL\n"; exit($fail ? 1 : 0);

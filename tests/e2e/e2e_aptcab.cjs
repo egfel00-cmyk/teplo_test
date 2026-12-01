@@ -28,52 +28,54 @@ const D = '2026-11-12';
   await p.evaluate(s => { s.updatedAt = Date.now(); localStorage.setItem('teplo.v1', JSON.stringify(s)); }, s0); await p.reload(); await wait(1200);
   const go = async (h, ms) => { await p.goto(U + '#' + h); await wait(ms || 1800); };
 
-  // 1. екран постачальника квартири Б — блок «Передача показань»: вхід ХТМ саме цієї квартири, без інших квартир
+  // 1. екран постачальника квартири Б — блок «Передача показань» (201-а: один шаблон pxPage — стан, «що надсилаємо», «дані для входу» з полями одразу)
   await go('pvp-heat-p2');
-  ok('1. #pvp-heat-p2: першим — «Передача показань», ХТМ, «Вхід ХТМ цієї квартири не підключено»', /Передача показань/.test(await txt('[data-key=pvp-send] .pvp-sh')) &&
-    /ХТМ/.test(await txt('[data-key=pvp-send]')) && /Вхід ХТМ цієї квартири не підключено/.test(await txt('[data-key=cb-htm-off]')) && await has('[data-key=hp-pvp-p2]'), await txt('[data-key=pvp-send]'));
+  ok('1. #pvp-heat-p2: «Передача показань», ХТМ, «Не підключено», спосіб «E-mail і пароль» — «Не вписано», поля видно одразу', /Передача показань/.test(await txt('[data-key=pvp-send] .pvp-sh')) &&
+    /ХТМ/.test(await txt('[data-key=pvp-send]')) && /Не підключено/.test(await txt('[data-key=pvp-send] [data-key=px-st]')) && /Не вписано/.test(await txt('[data-key=px-wst-cab]')) &&
+    await has('#px-email-pvp') && await has('#px-pass-pvp'), await txt('[data-key=pvp-send]'));
+  ok('1. …«Що надсилаємо»: опалення — «Не надсилаємо — потрібні e-mail і пароль»', /Не надсилаємо/.test(await txt('[data-key=px-send-st-heat]')), await txt('[data-key=px-sends]'));
   const order = await p.evaluate(() => { const a = document.querySelector('[data-key=pvp-send]'), c = document.querySelector('[data-key=pvp-heat]'); return !!(a && c && (a.compareDocumentPosition(c) & 4)); });
   ok('1. …блок передачі — над даними постачальника (ціна, рахунок)', order);
   ok('1. …у блоці немає іншої квартири й «основного»/«вашого кабінету»', !/Квартира А|основн|вашому кабінеті|ваш кабінет/i.test(await txt('[data-key=pvp-send]')), await txt('[data-key=pvp-send]'));
-  await p.click('[data-key=hp-pvp-p2]'); await wait(400);
-  await p.fill('#hp-email', 'test@stand.local'); await p.fill('#hp-pass', 'stand-pass-123'); await p.check('#hp-consent'); await p.click('[data-key=hp-pvp-p2-save]'); await wait(4500);
+  // порожня форма — помилка біля поля, а не мовчання
+  await p.click('[data-key=px-save-htm-pvp]'); await wait(500);
+  ok('1. …«Зберегти» без даних — помилка під міткою e-mail', /e-mail/i.test(await txt('#px-email-pvp-e')) && /Виправте/.test(await txt('[data-key=px-err-htm-pvp]')), await txt('[data-key=pvp-send] form'));
+  await p.fill('#px-email-pvp', 'test@stand.local'); await p.fill('#px-pass-pvp', 'stand-pass-123'); await p.click('[data-key=px-save-htm-pvp]'); await wait(4500);
   const s1 = await api('GET', '/cab/htm');
   ok('2. вхід квартири Б — на сервері places.p2, основного немає, квартири А — немає', s1.places && s1.places.p2 && !s1.places.main && s1.connected === false, s1);
-  ok('2. …блок: «Вхід ХТМ цієї квартири: test@stand.local», плашка «Підключено»', /Вхід ХТМ цієї квартири: test@stand\.local/.test(await txt('[data-key=cb-hp-st-p2]')) && /Підключено/.test(await txt('[data-key=pvp-send] [data-key=cb-st]')), await txt('[data-key=pvp-send]'));
+  ok('2. …спосіб «E-mail і пароль» — «Працює», e-mail у полі, пароль — порожній з підказкою «Збережено», стан — «Працює»', /Працює/.test(await txt('[data-key=px-wst-cab]')) && await p.inputValue('#px-email-pvp') === 'test@stand.local' &&
+    await p.inputValue('#px-pass-pvp') === '' && /Збережено/.test(await txt('#px-pass-pvp-h')) && /Працює/.test(await txt('[data-key=pvp-send] [data-key=px-st]')), await txt('[data-key=pvp-send]'));
+  ok('2. …опалення — «Надсилаємо у фоні — входом e-mail і паролем»', /Надсилаємо у фоні/.test(await txt('[data-key=px-send-st-heat]')), await txt('[data-key=px-sends]'));
   await go('pvp-heat-main');
-  ok('3. квартира А — свій блок: не підключено (вхід Б сюди не потрапив)', (/не підключено/.test(await txt('[data-key=cb-htm-off]')) || /Не підключено/.test(await txt('[data-key=hwb-st-pvp]'))) && await has('[data-key=hp-pvp-main]') && !/test@stand/.test(await txt('[data-key=pvp-send]')), await txt('[data-key=pvp-send]'));
-  await p.click('[data-key=hp-pvp-main]'); await wait(400);
-  await p.fill('#hp-email', 'test@stand.local'); await p.fill('#hp-pass', 'stand-pass-123'); await p.check('#hp-consent'); await p.click('[data-key=hp-pvp-main-save]'); await wait(4500);
+  ok('3. квартира А — свій блок: не підключено (вхід Б сюди не потрапив)', /Не вписано/.test(await txt('[data-key=px-wst-cab]')) && await p.inputValue('#px-email-pvp') === '' && !/test@stand/.test(await txt('[data-key=pvp-send]')), await txt('[data-key=pvp-send]'));
+  await p.fill('#px-email-pvp', 'test@stand.local'); await p.fill('#px-pass-pvp', 'stand-pass-123'); await p.click('[data-key=px-save-htm-pvp]'); await wait(4500);
   const s2 = await api('GET', '/cab/htm');
   const rows = php("echo json_encode(Db::q(\"SELECT prov, extra FROM cab_creds WHERE prov LIKE 'hp%' ORDER BY id\")->fetchAll());");
   ok('4. квартира А підключила свій — два окремі входи (hp…) з різними квартирами', s2.places.main && s2.places.p2 && (pr => pr.indexOf('main') >= 0 && pr.indexOf('p2') >= 0)(JSON.parse(rows).map(r => JSON.parse(r.extra || '{}').place)), rows);
   // відв'язати вхід Б — у А лишається
   await go('pvp-heat-p2');
-  await p.click('[data-key=cb-hp-off-p2]'); await wait(2500);
+  await p.click('[data-key=px-off]'); await wait(2500);
   const s3 = await api('GET', '/cab/htm');
-  ok('5. «Відв’язати» в квартирі Б — у Б входу немає, у А — є', s3.places && s3.places.main && !s3.places.p2 && await has('[data-key=hp-pvp-p2]'), s3.places);
+  ok('5. «Відв’язати ХТМ від цієї квартири» в Б — у Б входу немає, у А — є; поля Б знову порожні', s3.places && s3.places.main && !s3.places.p2 && await p.inputValue('#px-email-pvp') === '', s3.places);
 
-  // 6. старий основний вхід (без квартири) з рахунком квартири А — показуємо як «Вхід ХТМ цієї квартири», «Змінити» створює свій вхід А, основний не чіпаємо
+  // 6. старий основний вхід (без квартири) з рахунком квартири А — показуємо його e-mail у полі цієї квартири; новий пароль тут — свій вхід А, основний не чіпаємо
   await api('POST', '/cab/forget', { prov: 'htm', place: 'main' }); php("Db::q('DELETE FROM rate_limits');");
   const cn = await api('POST', '/cab/htm/connect', { email: 'test@stand.local', password: 'stand-pass-123', phone: '', consent: true });
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('teplo.v1')); s.places[0].meter.account = '1000000061'; if (s.meter) s.meter.account = '1000000061'; s.updatedAt = Date.now(); localStorage.setItem('teplo.v1', JSON.stringify(s)); });
   await p.reload(); await wait(1000); await go('pvp-heat-main');
-  ok('6. основний вхід з рахунком квартири А — у неї «Вхід ХТМ цієї квартири: …», рахунок 1000000061, без слова «основний»', cn.connected && /Вхід ХТМ цієї квартири: test@stand\.local/.test(await txt('[data-key=cb-hp-st-main]')) &&
-    /1000000061/.test(await txt('[data-key=pvp-send]')) && !/основн/i.test(await txt('[data-key=pvp-send]')), await txt('[data-key=pvp-send]'));
+  ok('6. основний вхід з рахунком квартири А — у неї e-mail у полі, «Працює · рахунок квартири: 1000000061», без слова «основний»', cn.connected && await p.inputValue('#px-email-pvp') === 'test@stand.local' &&
+    /1000000061/.test(await txt('[data-key=px-wst-cab]')) && !/основн/i.test(await txt('[data-key=pvp-send]')), await txt('[data-key=pvp-send]'));
   await go('pvp-heat-p2');
-  ok('6. …квартира Б (рахунку в основному немає) — «не підключено», основний її не підміняє', /не підключено/.test(await txt('[data-key=cb-htm-off]')), await txt('[data-key=pvp-send]'));
+  ok('6. …квартира Б (рахунку в основному немає) — «Не вписано», основний її не підміняє', /Не вписано/.test(await txt('[data-key=px-wst-cab]')) && await p.inputValue('#px-email-pvp') === '', await txt('[data-key=pvp-send]'));
   await go('pvp-heat-main');
-  await p.click('[data-key=cb-hp-edit-main]'); await wait(400);
-  ok('7. «Змінити e-mail чи пароль» у квартирі — форма входу саме цієї квартири', await has('.hp-form[data-pid=main]'));
-  await p.fill('#hp-email', 'test@stand.local'); await p.fill('#hp-pass', 'stand-pass-123'); await p.check('#hp-consent'); await p.click('[data-key=hp-pvp-main-save]'); await wait(4500);
+  await p.fill('#px-pass-pvp', 'stand-pass-123'); await p.click('[data-key=px-save-htm-pvp]'); await wait(4500);
   const s4 = await api('GET', '/cab/htm');
-  ok('7. …збережено як вхід квартири А (places.main), основний лишився', s4.places && s4.places.main && s4.connected === true, { places: s4.places, connected: s4.connected });
+  ok('7. новий пароль у квартирі — збережено як вхід квартири А (places.main), основний лишився', s4.places && s4.places.main && s4.connected === true, { places: s4.places, connected: s4.connected });
 
   // 8. Водоканал: у кожної квартири свої рахунок і прізвище; ввід в одній не міняє іншу
   await go('pvp-water-p2');
-  ok('8. #pvp-water-p2: блок Водоканалу з рахунком і прізвищем саме Б (654321)', await p.inputValue('[data-cbw=account][data-pid=p2]') === '654321' && !(await has('[data-cbw=account][data-pid=main]')), await txt('[data-key=pvp-send]'));
-  await p.fill('[data-cbw=account][data-pid=p2]', '222222'); await p.press('[data-cbw=account][data-pid=p2]', 'Tab');
-  await p.fill('[data-cbw=surname][data-pid=p2]', 'Петренко'); await p.press('[data-cbw=surname][data-pid=p2]', 'Tab'); await wait(600);
+  ok('8. #pvp-water-p2: шаблон Водоканалу з рахунком і прізвищем саме Б (654321)', await p.inputValue('#px-vacc-pvp') === '654321' && /Водоканал/.test(await txt('[data-key=pvp-send]')), await txt('[data-key=pvp-send]'));
+  await p.fill('#px-vacc-pvp', '222222'); await p.fill('#px-vsur-pvp', 'Петренко'); await p.click('[data-key=px-save-vk-pvp]'); await wait(1500);
   const a2 = await pl('p2'), a1 = await pl('main');
   ok('8. …Б: 222222 / Петренко; А не змінилась (123456 / Шевченко)', ((a2.water.acc || {}).cold || a2.water.account) === '222222' && a2.water.surname === 'Петренко' &&
     ((a1.water.acc || {}).cold || a1.water.account) === '123456' && a1.water.surname === 'Шевченко', [a1.water.account, a1.water.surname, a2.water.account, a2.water.surname]);
