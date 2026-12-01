@@ -276,6 +276,9 @@ function do_admin(): void {
   $a = $_POST['act'] ?? '';
   if ($a === 'set') { opt_set('scenario', in_array($_POST['scenario'] ?? '', SCENARIOS, true) && $_POST['scenario'] !== 'ok' ? $_POST['scenario'] : ''); opt_set('today', preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['today'] ?? '') ? $_POST['today'] : ''); opt_set('robot_delay', ctype_digit($_POST['robot_delay'] ?? '') ? $_POST['robot_delay'] : '');
     opt_set('open', ($_POST['open'] ?? '') === '1' ? '1' : '');   // лише на цей set: наступний set без open — вікно знову за датою
+    // 203-я: тести роблять reset, а потім set з датою — база «20-е минулого місяця» рахувалась від справжньої дати (з 1 грудня — 20.11 > 10.11, e2e_htmcab
+    // падав першою спробою); поки журнал порожній — база від дати стенда
+    $s0 = st(); if (empty($s0['journal'])) { $s0['baseline']['date'] = (new DateTimeImmutable(today()))->modify('first day of last month')->format('Y-m-20'); st_save($s0); }
     if (isset($_POST['spr'])) opt_set('spr', $_POST['spr'] === 'house' ? 'house' : '');
     if (isset($_POST['hot'])) opt_set('hot', in_array($_POST['hot'], ['off', 'two', 'reject', 'pending', 'nosn', 'card', 'tpl', 'tpl2', 'empty'], true) ? $_POST['hot'] : '');
     if (isset($_POST['acclogin'])) opt_set('acclogin', $_POST['acclogin'] === 'on' ? 'on' : '');   // 198-а: абонент не зареєстрований — вхід за рахунком відкритий

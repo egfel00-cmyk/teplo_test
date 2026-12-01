@@ -3997,4 +3997,4 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
 .wacc .dest-org1 { display: none; }
 .wacc .dest-h:has(> .grow > .dest-org1:only-child):not(:has(.pill)) { display: none; }
 /* 202-а: екран постачальника — назва вже в шапці «Передача показань», у блоці тарифу й оплати її не повторюємо */
-.pvp-send ~ .pvp-one .prov-org:not(:has(.muted)) { display: none; }
+.pvp-send.px ~ .pvp-one .prov-org:not(:has(.muted)) { display: none; }   /* 203-я: лише шаблон ХТМ / Водоканалу / КП — у «свого» назву не ховаємо (e2e_myprov) */

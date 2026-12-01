@@ -3821,7 +3821,8 @@
     try { html = g.ch === 'htm' ? pxHtm(g, p) : g.ch === 'vk' ? pxVk(g, p) : g.ch === 'lb' ? pxLb(g, p) : cbBlock(g); } finally { CB.one = false; CB.apt = ''; }
     // 201-а: у шаблоні свій стан (шапка й «Що надсилаємо») — позначки «Надсилає у фоні» над ним не дублюємо (на скріні вона казала «надсилає», коли гаряча не йшла)
     var px = /^(htm|vk|lb)$/.test(g.ch);
-    return '<div class="pvp-send" data-key="pvp-send"><h2 class="pvp-sh"><span>' + esc(t('pvp_send_t')) + '</span>' + (b.can && !px ? cbBadge(b, 'pvp-send-bdg') : '') + '</h2>' + html + '</div>';
+    // 203-я: клас px — назва постачальника вже в шапці шаблону (styles.css ховає її в блоці тарифу); у «свого» й «самі» — ні, там назва лишається
+    return '<div class="pvp-send' + (px ? ' px' : '') + '" data-key="pvp-send"><h2 class="pvp-sh"><span>' + esc(t('pvp_send_t')) + '</span>' + (b.can && !px ? cbBadge(b, 'pvp-send-bdg') : '') + '</h2>' + html + '</div>';
   }
   /** Телефон і e-mail для форми передачі ХТМ (180-я: окремого пункту «Контакти для ХТМ» у «Налаштуваннях» немає); і без входу — для передачі вручну. */
   function cbHtmCtc() {

@@ -4014,7 +4014,7 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
 .wacc .dest-org1 { display: none; }
 .wacc .dest-h:has(> .grow > .dest-org1:only-child):not(:has(.pill)) { display: none; }
 /* 202-а: екран постачальника — назва вже в шапці «Передача показань», у блоці тарифу й оплати її не повторюємо */
-.pvp-send ~ .pvp-one .prov-org:not(:has(.muted)) { display: none; }
+.pvp-send.px ~ .pvp-one .prov-org:not(:has(.muted)) { display: none; }   /* 203-я: лише шаблон ХТМ / Водоканалу / КП — у «свого» назву не ховаємо (e2e_myprov) */
 
 </style>
 <style>.top { padding-top: max(12px, env(safe-area-inset-top)); }</style>
@@ -15557,7 +15557,8 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
     try { html = g.ch === 'htm' ? pxHtm(g, p) : g.ch === 'vk' ? pxVk(g, p) : g.ch === 'lb' ? pxLb(g, p) : cbBlock(g); } finally { CB.one = false; CB.apt = ''; }
     // 201-а: у шаблоні свій стан (шапка й «Що надсилаємо») — позначки «Надсилає у фоні» над ним не дублюємо (на скріні вона казала «надсилає», коли гаряча не йшла)
     var px = /^(htm|vk|lb)$/.test(g.ch);
-    return '<div class="pvp-send" data-key="pvp-send"><h2 class="pvp-sh"><span>' + esc(t('pvp_send_t')) + '</span>' + (b.can && !px ? cbBadge(b, 'pvp-send-bdg') : '') + '</h2>' + html + '</div>';
+    // 203-я: клас px — назва постачальника вже в шапці шаблону (styles.css ховає її в блоці тарифу); у «свого» й «самі» — ні, там назва лишається
+    return '<div class="pvp-send' + (px ? ' px' : '') + '" data-key="pvp-send"><h2 class="pvp-sh"><span>' + esc(t('pvp_send_t')) + '</span>' + (b.can && !px ? cbBadge(b, 'pvp-send-bdg') : '') + '</h2>' + html + '</div>';
   }
   /** Телефон і e-mail для форми передачі ХТМ (180-я: окремого пункту «Контакти для ХТМ» у «Налаштуваннях» немає); і без входу — для передачі вручну. */
   function cbHtmCtc() {
