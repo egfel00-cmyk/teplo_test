@@ -5264,6 +5264,9 @@
     }).filter(Boolean);
     if (lines.length) h += '<p class="small" data-key="en-photo-sum">' + lines.join('<br>') + '</p>';
     if (Object.keys(EN.src).some(function (q) { return EN.src[q].edge; })) h += '<p class="help warn" data-key="en-photo-edge">' + esc(t('enp_edge')) + '</p>';
+    // 204-я: НІК 2102, рядок з п’яти цифр без прошлих — можливо, без останнього ролика
+    var shq = Object.keys(EN.src).filter(function (q) { return EN.src[q].short; })[0];
+    if (shq) h += '<p class="help warn" data-key="en-photo-short">' + esc(t('enp_short', { d: EN.src[shq].short })) + '</p>';
     if (Object.keys(EN.src).some(function (q) { return EN.src[q].guess; }) || (lines.length && ph.some(function (p) { return p.res && !p.other; }))) h += '<p class="help warn" data-key="en-photo-check">' + esc(t('enp_guess')) + '</p>';
     return h + '</div>';
   }
@@ -5294,7 +5297,7 @@
     var k = EN.k, ms = smeters(k);
     VIS().waterReport(EN.photos.filter(function (p) { return p.res && p.file; }).map(function (p) {
       var i = EN.photos.indexOf(p), rd = [];
-      ms.forEach(function (m) { SK[k].mod.keys(m).forEach(function (z) { var x = EN.src[m.id + '|' + z]; if (x && x.photo === i) rd.push({ field: k + '_' + z, meter: m.id, value: x.v, frac: x.frac || '', guess: !!x.guess, why: x.why || '' }); }); });
+      ms.forEach(function (m) { SK[k].mod.keys(m).forEach(function (z) { var x = EN.src[m.id + '|' + z]; if (x && x.photo === i) rd.push({ field: k + '_' + z, meter: m.id, value: x.v, frac: x.frac || '', guess: !!x.guess, why: x.why || '', short: x.short || '' }); }); });
       if (!rd.length && p.same) rd.push({ field: k + '_' + p.same.z, meter: p.same.m, value: p.same.v, frac: p.same.frac, same: p.same.j + 1 });
       return { file: p.file, ms: p.ms || 0, res: p.res, photo: { index: i, kind: k, meterType: k === 'gas' ? 'gas' : 'electric', readings: rd, quality: 'ok' } };
     }));

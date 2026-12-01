@@ -67,6 +67,14 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) { pass++; console.log('
   await p.setInputFiles('#ph-input', ['/tmp/elph/nik.png']); await p.waitForTimeout(200); await p.click('[data-act="ph-run"]');
   await p.waitForFunction(() => /лічильник світла/.test(document.body.innerText), null, { timeout: 180000 }).catch(() => {});
   ok('лічильника світла немає → «Додайте його в квартиру: … «Світло»»', (await p.evaluate(() => location.hash)) === '#photo' && /Додайте його в квартиру/.test(await p.evaluate(() => document.body.innerText)));
+  // 204-я (НІК 2102-02.M2B гостя, /admin 01.12): п'ять цифр «03926» без прошлих — на барабані шість чорних: «якщо останню не прочитали — допишіть»
+  await shot('<div id="t" style="display:inline-block;padding:30px 40px;background:#ddd;font:600 34px/1.4 \'DejaVu Sans\',sans-serif;color:#222">HIK 2102-02.M2B<br><span style="display:inline-block;background:#111;color:#fff;font:700 96px/1 \'DejaVu Sans Mono\',monospace;padding:6px 14px;letter-spacing:8px">03926</span> kW·h<br>220V 5(60)A 50Hz</div>', '/tmp/elph/nik5.png');
+  await mrecsNo({ elec: 1 }); await p.goto('http://127.0.0.1:8013/#elec'); await p.reload(); await p.waitForTimeout(400);
+  await p.click('[data-key=elec-add]'); await p.waitForSelector('#en-files', { state: 'attached' });
+  await p.setInputFiles('#en-files', '/tmp/elph/nik5.png');
+  await p.waitForSelector('[data-key=en-photo-sum]', { timeout: 180000 }).catch(() => {});
+  const n5 = await p.inputValue('#en-e1-all').catch(() => ''), n5t = await p.textContent('[data-key=en-photo-short]').catch(() => '');
+  ok('204: НІК 2102 «03926» без прошлих → 3926 і «якщо останню цифру не прочитали — допишіть»', n5 === '3926' && /03926/.test(n5t) && /допишіть/.test(n5t), { n5, n5t });
   await mrecsNo({ elec: 1 }); await p.goto('http://127.0.0.1:8013/#wnew'); await p.reload(); await p.waitForTimeout(400);
   await p.setInputFiles('#wn-files', ['/tmp/elph/nik.png']);
   await p.waitForSelector('[data-key=wn-photo-sum]', { timeout: 180000 }).catch(() => {});

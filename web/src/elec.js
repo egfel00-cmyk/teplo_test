@@ -199,11 +199,16 @@
     var row = all.filter(function (o) { return o !== l && o.x != null && String(o.text || '').replace(/\D/g, '').length >= 6 && o.h > l.h * 1.4 && l.y + l.h / 2 > o.y - l.h * 0.5 && l.y + l.h / 2 < o.y + o.h * 0.7 && l.x < o.x + o.w * 0.35 && l.x + l.w > o.x - l.h * 2; });
     return row.length ? +String(l.text).trim().slice(-1) : null;
   }
+  /** На фото — НІК 2102 (механічний, барабан 6 чорних + 1 червоний): назва латиницею чи кирилицею, «2102-02». */
+  function isNik2102(all) { return (all || []).some(function (l) { var s = lat([l && l.text].concat((l && l.alts) || []).join(' ')); return /[NH][I1]K\W{0,3}2102|2102\s?-\s?0\d/.test(s); }); }
   /** Кандидати-числа з рядків одного фото: [{digits, frac, sep, zone, unit, y, score}]. */
   function ocrCands(shot) {
     var out = [], tags = [], frags = [], all = (shot && shot.lines) || [];
     // НІК 2100/2104 (електронні, ЖК): 8 розрядів, з них 2 — дробові («00484150» = 4841,50; сума 1.8.1 + 1.8.2 = 1.8.0 на фото гостя 24.11)
     var nik21 = all.some(function (l) { return /\bN[I1]K\s?21\d\d/.test(lat(l.text)); });
+    // 204-я (НІК 2102-02.M2B гостя, /admin 01.12: рядок «03926», на барабані 039268 — шість чорних роликів, останній OCR не побачив; записали б 3926):
+    // у НІК 2102 рядок з п'яти цифр із нулем попереду — можливо, без останнього ролика (чи без першого нуля — тоді все гаразд). Без прошлих — кажемо людині
+    var nik2102 = isNik2102(all);
     all.forEach(function (l, i) {
       var y = l.y != null ? l.y : (l.box ? l.box[1] : i * 40), h = l.h || 30;
       if (notRead(l, all)) return;
@@ -244,6 +249,7 @@
     });
     // мітка зони окремим рядком — числу в тому ж ряду (або трохи нижче)
     if (nik21) out.forEach(function (c) { if (!c.sep && c.digits.length === 8 && c.digits.charAt(0) === '0') { c.frac = c.digits.slice(6); c.digits = c.digits.slice(0, 6); c.sep = true; c.nik = true; } });
+    if (nik2102) out.forEach(function (c) { if (!c.sep && /^0\d{4}$/.test(c.digits)) c.short = true; });
     // OBIS (1.8.1) — регістр на табло, «T2» поруч — лише діючий тариф: OBIS у межах ряду важливіший за найближчу T-мітку
     out.forEach(function (c) { if (c.zone !== null && !c.glued) return; var best = null; tags.forEach(function (tg) { var dy = Math.abs(tg.y - c.y); if (dy < Math.max(tg.h, c.h) * 1.6 && (!best || (tg.ob && !best.ob) || (!!tg.ob === !!best.ob && dy < best.dy))) best = { dy: dy, z: tg.z, ob: tg.ob }; }); if (best && (c.zone === null || best.ob)) c.zone = best.z; });
     return out;
@@ -257,7 +263,7 @@
    * shots: [{lines, drum: {value, frac, sure} | null} | null] — по фото; ms — лічильники; prevBy: {id: {zone: показання}}.
    * opt: {days: {id: днів від прошлого}, heating} — скільки могло набігти: без днів — до 3 «місячних норм з опаленням», з днями —
    * три місячні норми на ці дні (не менше половини норми). НІК 2102 владельця 11.11: з прошлими ≈3500 за кілька днів підставили 5149.
-   * → {id: {zone: {v, frac, photo, why: 'tag'|'prev'|'drum'|'', guess, swap}}}. Одне число — одній зоні; сума (T0) — лише однозонному.
+   * → {id: {zone: {v, frac, photo, why: 'tag'|'prev'|'drum'|'', guess, swap, short}}} (short — прочитані 5 цифр НІК 2102, без прошлих: можливо, без останнього ролика). Одне число — одній зоні; сума (T0) — лише однозонному.
    * swap — мітки T1/T2 розкладено навхрест (день — T2), бо прямо не лягали на прошлі; m.zswap: true — завжди навхрест, false — завжди прямо (людина сказала).
    */
   function fromPhotos(shots, ms, prevBy, opt) {
@@ -269,8 +275,11 @@
       var red = sh.drum && sh.drum.red ? String(sh.drum.red).replace(/\D/g, '') : '';
       ocrCands(sh).forEach(function (c) { var t0 = c.digits.replace(/^0+/, ''); if (red.length >= 2 && !c.sep && t0.length >= 2 && red.indexOf(t0) === 0) return; c.photo = i; pool.push(c); });
       // цифри барабана — з нулями попереду (003477 — шість роликів, не «4 цифри»)
+      // 204-я: вікно НІК 2102 з п'яти цифр без червоного ролика — як і рядок, можливо, без останнього (з червоним поруч бракує лише нуля попереду: «03529»,4)
+      var n2102 = isNik2102(sh.lines);
       if (sh.drum && sh.drum.value !== null && sh.drum.value !== undefined) [sh.drum].concat(sh.drum.alts || []).forEach(function (d, j) {
-        pool.push({ digits: String(d.digits || d.value), frac: String(d.frac || ''), sep: true, zone: null, drum: true, sure: !!d.sure, edge: !!d.edge, score: 1e4 - j * 10, photo: i, y: j });
+        var dg = String(d.digits || d.value);
+        pool.push({ digits: dg, frac: String(d.frac || ''), sep: true, zone: null, drum: true, sure: !!d.sure, edge: !!d.edge, score: 1e4 - j * 10, photo: i, y: j, short: n2102 && /^0\d{4}$/.test(dg) && !d.frac });
       });
     });
     (ms || []).forEach(function (m) {
@@ -298,18 +307,18 @@
             opts.push({ z: z, ci: ci, v: v, frac: c.sep ? c.frac : '', cost: dv / lim - (tagged ? 1 : 0) - (c.drum ? 0.5 : 0) - c.score / 1e6, why: tagged ? 'tag' : c.drum ? 'drum' : 'prev', photo: c.photo, guess: !!c.edge, edge: !!c.edge });
           });
           // 187-а: без прошлих довге число табло без крапки («00484150», «154655» зі склеєного ряду) — де дробова частина, не знаємо: людина перевірить
-          else opts.push({ z: z, ci: ci, v: Number(c.digits), frac: c.frac, cost: -(tagged ? 1e5 : 0) - c.score + c.photo * 1e-3 + (c.y || 0) * 1e-6, why: tagged ? 'tag' : c.drum ? 'drum' : '', photo: c.photo, guess: (!tagged && (ks.length > 1 || !c.drum || !c.sure)) || (!c.drum && !c.sep && (c.glued || c.digits.length >= 7)) });
+          else opts.push({ z: z, ci: ci, v: Number(c.digits), frac: c.frac, cost: -(tagged ? 1e5 : 0) - c.score + c.photo * 1e-3 + (c.y || 0) * 1e-6, why: tagged ? 'tag' : c.drum ? 'drum' : '', photo: c.photo, guess: (!tagged && (ks.length > 1 || !c.drum || !c.sure)) || (!c.drum && !c.sep && (c.glued || c.digits.length >= 7)) || !!c.short, short: c.short ? c.digits : '' });
         });
       });
       opts.sort(function (a, b) { return a.cost - b.cost; });
-      opts.forEach(function (o) { if (res[o.z] || used[o.ci]) return; res[o.z] = { v: o.v, frac: String(o.frac || '').slice(0, 3), photo: o.photo, why: o.why, guess: !!o.guess, edge: !!(o.edge || (pool[o.ci] && pool[o.ci].edge)) }; if (auto && o.why === 'tag') res[o.z].swap = true; used[o.ci] = true; });
+      opts.forEach(function (o) { if (res[o.z] || used[o.ci]) return; res[o.z] = { v: o.v, frac: String(o.frac || '').slice(0, 3), photo: o.photo, why: o.why, guess: !!o.guess, edge: !!(o.edge || (pool[o.ci] && pool[o.ci].edge)) }; if (o.short) res[o.z].short = o.short; if (auto && o.why === 'tag') res[o.z].swap = true; used[o.ci] = true; });
       // однозонний: на фото число менше прошлого (помилка в минулому записі чи інший лічильник) — не ховаємо «цифр не знайшли»,
       // а ставимо найкраще прочитане (від 5 цифр, як на барабані/табло, і саме менше — не «склеєне» з десятими) з позначкою:
       // перевірка скаже «менше, ніж минулого разу»
       if (ks.length === 1 && !res[ks[0]] && num(prev[ks[0]]) !== null) {
         var best = null;
         pool.forEach(function (c, ci) { if (used[ci] || c.digits.length < 5 || Number(c.digits) >= num(prev[ks[0]]) || (c.zone !== null && c.zone !== 0 && c.zone !== ks[0])) return; var cost = -c.score + c.photo * 1e-3; if (!best || cost < best.cost) best = { ci: ci, c: c, cost: cost }; });
-        if (best) { res[ks[0]] = { v: Number(best.c.digits), frac: String(best.c.frac || '').slice(0, 3), photo: best.c.photo, why: 'less', guess: true }; used[best.ci] = true; }
+        if (best) { res[ks[0]] = { v: Number(best.c.digits), frac: String(best.c.frac || '').slice(0, 3), photo: best.c.photo, why: 'less', guess: true }; if (best.c.short) res[ks[0]].short = best.c.digits; used[best.ci] = true; }
       }
     });
     return by;
