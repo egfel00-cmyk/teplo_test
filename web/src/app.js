@@ -2311,12 +2311,12 @@
     return h;
   }
   /** 201-а: ХТМ у рядку гарячої — працює: один рядок «Надсилаємо … · Змінити вхід ›» (на екран постачальника — одне місце для даних входу);
-   *  не працює — та сама форма «Дані для входу», що на екрані постачальника (pxHtmFormO), і посилання на всі налаштування ХТМ. */
+   *  не працює — той самий розділ «Вхід на сайт ХТМ», що на екрані постачальника (pxHtmIn), і посилання на всі налаштування ХТМ. */
   function gwDataHtm(p) {
     var md = hwMode(p), hi = hwInfo(p), ck = hwaChk(p), ok = md === 'acc' || (md === 'cab' && !(hi && hi.found === false)), href = '#' + pvpHref(p, 'hot');
     if (ok) return '<p class="px-line px-c-' + (md === 'acc' && !(ck && ck.ok) ? 'info' : 'ok') + ' gw-data-l" data-key="gwd-htm">' + pxStIc(md === 'acc' && !(ck && ck.ok) ? 'info' : 'ok') + '<span>' +
       esc(md === 'acc' ? t(ck && ck.ok ? 'px_s_acc' : 'px_s_acc_unchk', { a: dgt(waccOf(p, 'hot')) }) : pxCabTxt(pxCab(p))) + ' · <a href="' + href + '" data-act="pvp-go" data-key="gwd-htm-edit">' + esc(t('px_login_edit')) + ' ›</a></span></p>';
-    return '<div class="gw-px">' + pxForm(pxHtmFormO(p, 'gw')) + '<p class="small gw-in"><a href="' + href + '" data-act="pvp-go" data-key="gwd-htm-all">' + esc(t('px_htm_all')) + ' ›</a></p></div>';
+    return '<div class="gw-px">' + pxHtmIn(p, 'gw') + '<p class="small gw-in"><a href="' + href + '" data-act="pvp-go" data-key="gwd-htm-all">' + esc(t('px_htm_all')) + ' ›</a></p></div>';
   }
   /** Зберегти дані адресата з полів: рахунок (≥ 5 цифр) і прізвище (літери) — у налаштуваннях квартири (ті самі, що в «Налаштуваннях» → постачальник). */
   function gwDataSave(f) {
@@ -2393,20 +2393,19 @@
       render(true);
     }, function () { HWA.busy = ''; put({ ok: 0, code: 'net', human: t('hc_fail') }); render(true); });
   }
-  // ================= 201-а: ОДИН ШАБЛОН «Передача постачальнику» — ХТМ, Водоканал, місцеві КП =================
-  // Власник 01.12 10:38–10:40 (скрін «Опалення · Победа»): «нихуя разобраться не могу — что подключено, как поменять, что не подключено; инфа перегружена,
-  // вразнобой, ни логики, ни порядка; есть номер и фамилия, а логина и пароля нет — просил и то, и то; кнопки похожи на формы, формы на кнопки;
-  // для аналогичных страниц сделай шаблон, чтобы было в одном стиле и порядке — по исследованиям юзабилити». Порядок блоків завжди той самий:
-  //   1. Шапка: хто приймає + ОДИН стан словами (Працює / Частково / Потрібна дія / Не підключено) — значок і слово, не лише колір (WCAG 1.4.1).
-  //   2. «Що надсилаємо» — рядок на вид: ✓ у фоні · яким входом | ! чого бракує → що зробити (і запасний шлях: бот, телефон).
-  //   3. «Перевірено … · перевіряємо самі щодня» + «Перевірити зараз» (фонова перевірка — HtmSvc::bg).
-  //   4. «Дані для входу»: способи пронумеровано, поля видно ЗАВЖДИ (мітка над полем, підказка під міткою, помилка під підказкою — GOV.UK Design System;
-  //      без заглушок замість міток — NN/g), під кожним способом — його стан одним рядком. Одна головна кнопка «Зберегти й перевірити» на всю форму
-  //      (без «Застосувати»/«Змінити» біля кожного блоку — Baymard: їх пропускають і дані губляться).
-  //   5. «Налаштування» — перемикачі (діють одразу — NN/g «Toggle-Switch Guidelines»), рядками без рамок, що схожі на поля.
-  //   6. Згорнуте (контакти, «Хто ми й як зберігаємо доступи») і останнім — «Відв’язати» тихою червоною кнопкою.
-  // Кнопка ≠ поле: поле — біле/темне з рамкою, кнопка — заливка без рамки (styles.css, блок «201-а»). Новий канал «у фоні» — через pxPage/pxForm, не свою розмітку.
-  var PX = { busy: '', err: {}, ferr: {}, val: {}, show: false };
+  // ================= 202-а: ОДИН ШАБЛОН «Передача постачальнику» — спершу ПІДСУМОК, правка — на вимогу =================
+  // Власник 01.12 11:38–11:44 (скрін «Опалення», після 201-ї): «понятнее не стало, нет структуры; логики нет второй опции по номеру и фамилии; если у меня что-то поменяется —
+  // как менять, непонятно; нет приоритизации, каша; впечатление, что зашёл и так и так, а это невозможно; зачем пустые поля, если написано, что всё подключено;
+  // не по UX-скилам и не по эвристикам; настройку передачи в фоне человек делает раз и меняет в настройках». 201-а тримала поля обох способів відкритими завжди — це й була каша.
+  // Тепер (евристики Нільсена й патерни GOV.UK):
+  //   • підключено — лише ПІДСУМОК («Summary list» GOV.UK): спосіб входу, що працює, рядками «що збережено» + стан; «Змінити» відкриває форму саме цього способу
+  //     (№3 «контроль і свобода» — «Скасувати»; №6 «впізнавання, а не пригадування» — видно, що збережено; №8 «мінімалізм» — без порожніх полів і згоди, поки нічого не вписують);
+  //   • способи входу — ВИБІР, а не обидва разом: не підключено — «Як ви входите на сайт …?» радіо з полями під обраним (GOV.UK «conditional reveal»); підключено одним —
+  //     другий рядком «Інший спосіб: … ›» (№2 «мова людини», №5 «запобігання помилкам»: не створюємо враження, що вхід двома способами одночасно);
+  //   • порядок завжди: стан (одне слово) → що надсилаємо → вхід (підсумок або форма) → перевірено/«Перевірити зараз» → налаштування перемикачами → згорнуте → «Відв’язати».
+  //     Головна кнопка — одна на екран: у формі «Зберегти й перевірити»; у підсумку все спокійне, лише коли вхід зламався — «Змінити» стає головною (№1 «видимість стану»).
+  // Кнопка ≠ поле: поле — з рамкою, кнопка — заливка без рамки (styles.css, «201-а»). Новий канал «у фоні» — через pxPage/pxIn, не свою розмітку.
+  var PX = { busy: '', err: {}, ferr: {}, val: {}, show: false, ed: {}, pick: {} };
   function pxStIc(c) { return c === 'ok' ? ico('check', 16) : c === 'bad' || c === 'warn' ? ico('alert', 16) : c === 'info' ? ico('clock', 16) : '<span class="px-ring" aria-hidden="true"></span>'; }
   function pxSendRow(s) {
     var kk = KINDS[s.k === 'water' ? 'cold' : s.k] || KINDS.elec;
@@ -2422,45 +2421,69 @@
         ' autocomplete="' + (f.ac || 'off') + '" spellcheck="false" autocapitalize="' + (f.cap || 'off') + '"' + (d ? ' aria-describedby="' + d + '"' : '') + (f.err ? ' aria-invalid="true"' : '') +
         ' value="' + esc(f.value || '') + '" data-key="' + f.id + '"></div>') + (f.after || '') + '</div>';
   }
-  function pxWay(w) {
-    return '<fieldset class="px-way" data-key="px-way-' + w.id + '"><legend class="px-way-h">' + (w.n ? '<span class="px-n" aria-hidden="true">' + w.n + '</span>' : '') +
-      '<span class="px-way-t"><b>' + esc(w.title) + '</b>' + (w.sub ? '<span class="small muted">' + esc(w.sub) + '</span>' : '') + '</span></legend>' +
-      w.fields.map(pxField).join('') + (w.extra || '') +
-      (w.st ? '<p class="px-line px-wst px-c-' + w.st.c + '" data-key="px-wst-' + w.id + '">' + pxStIc(w.st.c) + '<span><b>' + esc(w.st.t) + '</b>' + (w.st.why ? ' · ' + esc(w.st.why) : '') + '</span></p>' : '') + '</fieldset>';
-  }
   function pxSw(o) {
     return '<li class="px-opt"><label class="px-sw-l"><span class="px-sw-t"><b>' + esc(o.t) + '</b>' + (o.s ? '<span class="small muted">' + esc(o.s) + '</span>' : '') + '</span>' +
       '<input type="checkbox" role="switch" class="px-sw"' + o.attrs + ' data-key="' + o.key + '"' + (o.on ? ' checked' : '') + (o.dis ? ' disabled' : '') + '></label></li>';
   }
-  /** Форма «Дані для входу»: {id, attrs, lead, ways, err, btn, busy, note, hidden}. */
-  function pxForm(o) {
-    return '<form class="px-form"' + o.attrs + ' novalidate data-key="px-form-' + o.id + '">' + (o.hidden || '') + '<h3 class="px-sub">' + esc(t('px_data')) + '</h3>' +
-      (o.lead ? '<p class="small muted px-lead">' + esc(o.lead) + '</p>' : '') + o.ways.map(pxWay).join('') +
-      (o.err ? '<p class="px-err" role="alert" data-key="px-err-' + o.id + '">' + ico('alert', 18) + '<span>' + esc(o.err) + '</span></p>' : '') +
-      '<div class="px-act"><button class="btn" type="submit" data-key="px-save-' + o.id + '"' + (o.busy ? ' disabled' : '') + '>' + (o.busy ? SPIN : '') + '<span>' + esc(o.btn || t('px_save')) + '</span></button></div>' +
-      (o.note ? '<p class="small muted px-note">' + esc(o.note) + '</p>' : '') + '</form>';
+  /** Чи відкрита форма способу (ключ — форма + квартира). */
+  function pxEd(fid, pid) { return PX.ed[fid + ':' + pid] || ''; }
+  function pxEdDone(fid, pid) { delete PX.ed[fid + ':' + pid]; delete PX.ferr[pid]; delete PX.err[pid]; delete PX.val[pid]; }
+  /** Підсумок збереженого способу: назва + стан, рядки «що збережено», чому не працює, «Змінити». */
+  function pxCard(w, o) {
+    var st = w.st || { c: 'neutral', t: '' }, hot = st.c === 'bad' || st.c === 'warn';
+    return '<div class="px-card' + (hot ? ' px-card-hot' : '') + '" data-key="px-card-' + w.id + '">' +
+      '<div class="px-card-h"><b class="px-card-t">' + esc(w.title) + '</b><span class="px-line px-c-' + st.c + '" data-key="px-wst-' + w.id + '">' + pxStIc(st.c) + '<span>' + esc(st.t) + '</span></span></div>' +
+      (w.rows && w.rows.length ? '<dl class="px-dl">' + w.rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>' : '') + (w.extra || '') +
+      (st.why ? '<p class="px-why px-c-' + st.c + '" data-key="px-why-' + w.id + '">' + esc(st.why) + '</p>' : '') +
+      '<p class="px-card-a"><button type="button" class="btn' + (hot ? '' : ' sec') + '" data-act="px-edit" data-f="' + o.id + '" data-w="' + w.id + '" data-pid="' + esc(o.pid) + '" data-key="px-edit-' + w.id + '">' + esc(w.editT || t('px_edit')) + '</button>' + (w.del || '') + '</p></div>';
   }
-  /** Сторінка постачальника: {key, org, tone, st, sends, chk: {t, btn}, form (HTML), opts, last, more, off}. */
+  /** Розділ «Вхід на сайт …»: {id, pid, attrs, head, ask, ways: [{id, title, desc, stored, st, rows, extra, fields, chips, editT, del}], err, busy, note, chk: {t, btn}, hidden}.
+   *  Є збережений спосіб і його не правлять — підсумок; немає — вибір способу (кілька) чи поля (один); «Змінити» — поля лише цього способу. */
+  function pxIn(o) {
+    var stored = o.ways.filter(function (w) { return w.stored; }), ed = pxEd(o.id, o.pid), h = '<div class="px-in" data-key="px-in-' + o.id + '"><h3 class="px-sub">' + esc(o.head) + '</h3>';
+    if (stored.length && !ed) {
+      h += stored.map(function (w) { return pxCard(w, o); }).join('');
+      if (o.chk) h += '<div class="px-chk" data-key="px-chk"><p class="small muted">' + esc(o.chk.t) + '</p>' + (o.chk.btn || '') + '</div>';
+      var alt = o.ways.filter(function (w) { return !w.stored; });
+      if (alt.length) h += '<p class="px-other small" data-key="px-other"><span class="muted">' + esc(t('px_other')) + '</span> ' + alt.map(function (w) {
+        return '<button type="button" class="linkbtn" data-act="px-edit" data-f="' + o.id + '" data-w="' + w.id + '" data-pid="' + esc(o.pid) + '" data-key="px-add-' + w.id + '">' + esc(w.altT || w.title) + ' ›</button>'; }).join(' · ') + '</p>';
+      return h + '</div>';
+    }
+    var shown = ed ? o.ways.filter(function (w) { return w.id === ed; }) : o.ways; if (!shown.length) shown = o.ways;
+    var pk = PX.pick[o.id + ':' + o.pid], pick = shown.some(function (w) { return w.id === pk; }) ? pk : shown[0].id;
+    h += '<form class="px-form"' + o.attrs + ' data-f="' + o.id + '" data-way="' + pick + '" novalidate data-key="px-form-' + o.id + '">' + (o.hidden || '');
+    if (shown.length > 1) h += '<fieldset class="px-pick"><legend class="px-q">' + esc(o.ask) + '</legend>' + shown.map(function (w) {
+      var on = w.id === pick;
+      return '<div class="px-r' + (on ? ' on' : '') + '" data-key="px-r-' + w.id + '"><label class="px-r-l"><input type="radio" name="px-way-' + o.id + '" value="' + w.id + '" data-act="px-pick"' + (on ? ' checked' : '') + '>' +
+        '<span class="px-r-t"><b>' + esc(w.title) + '</b><span class="small muted">' + esc(w.desc) + '</span></span></label>' +
+        '<div class="px-r-b" data-w="' + w.id + '"' + (on ? '' : ' hidden') + '>' + w.fields.map(pxField).join('') + (w.chips || '') + '</div></div>'; }).join('') + '</fieldset>';
+    else { var w = shown[0]; h += '<p class="px-ft" data-key="px-ft-' + w.id + '"><b>' + esc(w.title) + '</b>' + (w.desc && !(ed && w.stored) ? '<span class="small muted">' + esc(w.desc) + '</span>' : '') + '</p>' + w.fields.map(pxField).join('') + (w.chips || ''); }
+    if (o.err) h += '<p class="px-err" role="alert" data-key="px-err-' + o.id + '">' + ico('alert', 18) + '<span>' + esc(o.err) + '</span></p>';
+    h += '<div class="px-act"><button class="btn" type="submit" data-key="px-save-' + o.id + '"' + (o.busy ? ' disabled' : '') + '>' + (o.busy ? SPIN : '') + '<span>' + esc(t('px_save')) + '</span></button>' +
+      (ed && stored.length ? '<button type="button" class="linkbtn px-cancel" data-act="px-cancel" data-f="' + o.id + '" data-pid="' + esc(o.pid) + '" data-key="px-cancel-' + o.id + '">' + esc(t('cancel')) + '</button>' : '') + '</div>';
+    return h + (o.note ? '<p class="small muted px-note">' + esc(o.note) + '</p>' : '') + '</form></div>';
+  }
+  /** Сторінка постачальника: {key, org, tone, st, sends, last, login (HTML розділу входу), opts, more, off}. */
   function pxPage(o) {
     var h = '<section class="panel px" data-key="' + o.key + '"><div class="px-h"><p class="px-org">' + esc(o.org) + '</p><span class="pill ' + o.tone + ' px-pill" data-key="px-st">' + pxStIc(o.tone) + '<span>' + esc(o.st) + '</span></span></div>';
     if (o.sends && o.sends.length) h += '<h3 class="px-sub">' + esc(t('px_sends')) + '</h3><ul class="px-sends" data-key="px-sends">' + o.sends.map(pxSendRow).join('') + '</ul>';
-    if (o.chk) h += '<div class="px-chk" data-key="px-chk"><p class="small muted">' + esc(o.chk.t) + '</p>' + (o.chk.btn || '') + '</div>';
-    if (o.form) h += o.form;
-    if (o.opts && o.opts.length) h += '<h3 class="px-sub">' + esc(t('px_opts')) + '</h3><ul class="px-opts">' + o.opts.map(pxSw).join('') + '</ul>';
     if (o.last) h += '<p class="small muted px-last" data-key="px-last">' + esc(o.last) + '</p>';
+    if (o.login) h += o.login;
+    if (o.opts && o.opts.length) h += '<h3 class="px-sub">' + esc(t('px_opts')) + '</h3><ul class="px-opts">' + o.opts.map(pxSw).join('') + '</ul>';
     return h + (o.more ? '<div class="px-more">' + o.more + '</div>' : '') + (o.off ? '<p class="px-off">' + o.off + '</p>' : '') + '</section>';
   }
   /** Загальний стан за рядками «що надсилаємо». */
   function pxTone(sends, any) {
-    var n = sends.length, ok = sends.filter(function (s) { return s.c === 'ok' || s.c === 'info'; }).length;
-    if (n && ok === n) return { tone: 'ok', st: t('px_works') };
+    var n = sends.length, ok = sends.filter(function (s) { return s.c === 'ok' || s.c === 'info'; }).length, wait = sends.some(function (s) { return s.c === 'info'; });
+    if (n && ok === n) return wait ? { tone: 'info', st: t('px_wait') } : { tone: 'ok', st: t('px_works') };   // 202-а: «Працює» — лише коли перевірено (було: шапка «Працює», а вхід «Не перевірено»)
     if (ok) return { tone: 'warn', st: t('px_part') };
     return any ? { tone: 'bad', st: t('px_act') } : { tone: 'neutral', st: t('px_none') };
   }
   function pxJobTxt(j) { return j ? t('cb_last', { d: j.at ? lbWhen(j.at) : '', s: t('cb_j_' + j.status) }) : ''; }
-  function pxChkBtn(attrs, busy) { return '<button class="btn sec px-chk-b" type="button"' + attrs + (busy ? ' disabled' : '') + '>' + (busy ? SPIN : ico('check', 18)) + '<span>' + esc(t('px_chk_btn')) + '</span></button>'; }
+  function pxChkBtn(attrs, busy) { return '<button class="linkbtn px-chk-b" type="button"' + attrs + (busy ? ' disabled' : '') + '>' + (busy ? SPIN + ' ' + esc(t('px_chk_now')) : esc(t('px_chk_btn'))) + '</button>'; }
+  function pxChkT(at) { return at ? t('px_chk_at', { d: lbWhen(at) }) : t('px_chk_0'); }
 
-  // ---------- ХТМ: два способи входу (e-mail і пароль · особовий рахунок і прізвище), тепло й гаряча ----------
+  // ---------- ХТМ: два способи входу на вибір (e-mail і пароль · особовий рахунок і прізвище), тепло й гаряча ----------
   /** Основний вхід ХТМ (без квартири) — вхід цієї квартири (як hcAptMain, але й тоді, коли пароль перестав підходити: показати «не підходить», а не «не вписано»). */
   function pxMainFor(p) {
     if (!HC.st || !HC.st.connected || hcPlace(p)) return false;
@@ -2472,81 +2495,100 @@
   function pxCab(p) {
     var pc = hcPlace(p);
     if (pc) return { via: 'p', on: pc.state !== 'bad_login', bad: pc.state === 'bad_login', cap: pc.state === 'captcha', login: pc.login, accs: pc.accounts || [], at: pc.checkedAt, auto: !!pc.auto };
-    // одна квартира — основний вхід і є її, навіть коли рахунку квартири в ньому немає (тоді спосіб 1 каже «немає рахунку квартири», а не «не вписано»)
+    // одна квартира — основний вхід і є її, навіть коли рахунку квартири в ньому немає (тоді спосіб каже «немає рахунку квартири», а не «не вписано»)
     if (pxMainFor(p) || (HC.st && HC.st.connected && !hcMember(p) && places().length === 1)) return { via: 'm', on: HC.st.state !== 'bad_login', bad: HC.st.state === 'bad_login', cap: HC.st.state === 'captcha', login: HC.st.login, accs: HC.st.accounts || [], at: HC.st.checkedAt, auto: !!HC.st.auto };
     var sh = hcViaOwner(p); if (sh) return { via: 'o', on: true, login: '', accs: sh.accounts || [], at: null };
     return null;
   }
-  /** «Надсилаємо у фоні — входом name@…» (кабінет власника спільної — без його пошти). */
   function pxCabTxt(c) { return c && c.login && c.via !== 'o' ? t('px_s_cab_e', { e: c.login }) : t('px_s_cab'); }
-  /** Рахунок гарячої є в підключеному кабінеті — вхід за рахунком для нього ХТМ закриває (перевіряти нема чого). */
+  /** Рахунок гарячої є в підключеному кабінеті — вхід за рахунком для нього ХТМ закриває (окремим способом це не рахуємо). */
   function pxInCab(p) { var a = dgt(waccOf(p, 'hot')); return !!a && hcConnP(p) && (hcAccsFor(p) || []).some(function (x) { return x.acc === a; }); }
+  /** Спосіб «рахунок і прізвище» вписано окремо від кабінету. */
+  function pxAccOn(p) { return hwaHas(p) && !pxInCab(p); }
+  /** 202-а: тепло входом за рахунком — коли перевірка сказала, що розділ тепла цим входом відкривається (htm_acc.heat). */
+  function pxHeatAcc(p) { var k = pxAccOn(p) ? hwaChk(p) : null; return !!(k && k.ok && k.heat && k.heat.found); }
   function pxHtmSends(p, g) {
-    var c = pxCab(p), out = [], ks = g ? g.ks : [], heat = ks.indexOf('heat') >= 0 || cbLive(cbHeatM(p)), hot = ks.indexOf('hot') >= 0 || hwaNeed(p);
+    var c = pxCab(p), out = [], ks = g ? g.ks : [], heat = ks.indexOf('heat') >= 0 || cbLive(cbHeatM(p)), hot = ks.indexOf('hot') >= 0 || hwaNeed(p), two = !!c && pxAccOn(p);
     var self = '<span class="px-alt small">' + esc(t('px_s_or')) + ' <a href="' + BOT_URL + '" target="_blank" rel="noopener" data-key="px-bot">@KPHTM_Bot</a> · <a href="tel:+380573414140" data-key="px-tel">(057) 341-41-40</a></span>';
+    var bg = function (via) { return t(two ? (via === 'acc' ? 'px_s_bg_acc' : 'px_s_bg_cab') : 'px_s_bg'); };
     if (heat) {
-      var ha = c && c.on && !c.cap ? hcAcc({ place: p.id }) : null;
-      var s = ha ? { c: 'ok', t: pxCabTxt(c) } : c && c.bad ? { c: 'bad', t: t('px_s_heat_bad') } : c && c.cap ? { c: 'warn', t: t('cb_htm_cap') } : c && c.on ? { c: 'warn', t: t('px_s_heat_acc') } : { c: 'warn', t: t('px_s_heat_need') };
-      if (s.c !== 'ok') s.act = self;
+      var ha = c && c.on && !c.cap ? hcAcc({ place: p.id }) : null, s;
+      if (ha) s = { c: 'ok', t: bg('cab') };
+      else if (pxHeatAcc(p)) s = { c: 'ok', t: bg('acc') };
+      else if (c && c.bad) s = { c: 'bad', t: t('px_s_heat_bad') };
+      else if (c && c.cap) s = { c: 'warn', t: t('cb_htm_cap') };
+      else if (c && c.on) s = { c: 'warn', t: t('px_s_heat_acc') };
+      else if (pxAccOn(p) && !hwaChk(p)) s = { c: 'info', t: t('px_s_bg_chk') };
+      else s = { c: 'warn', t: t(pxAccOn(p) ? 'px_s_heat_noacc' : 'px_s_need') };
+      if (s.c !== 'ok' && s.c !== 'info') s.act = self;
       out.push(Object.assign({ k: 'heat', name: t('kv_heat') }, s));
     }
     if (hot) {
-      var md = hwMode(p), hi = hwInfo(p), ck = hwaChk(p), a2 = dgt(waccOf(p, 'hot')), h;
-      if (md === 'cab' && !(hi && hi.found === false)) h = { c: 'ok', t: pxCabTxt(c) };
-      else if (md === 'acc') h = ck && ck.ok ? { c: 'ok', t: t('px_s_acc', { a: a2 }) } : { c: 'info', t: t('px_s_acc_unchk', { a: a2 }) };
+      var md = hwMode(p), hi = hwInfo(p), ck = hwaChk(p), h;
+      if (md === 'cab' && !(hi && hi.found === false)) h = { c: 'ok', t: bg('cab') };
+      else if (md === 'acc') h = ck && ck.ok ? { c: 'ok', t: bg('acc') } : { c: 'info', t: t('px_s_bg_chk') };
       else if (c && c.on && hi && hi.found === false) h = { c: 'warn', t: t('px_s_hot_nocab', { a: hwAcc(p) }) };
       else if (hwaHas(p) && hwaBad(p)) h = { c: 'bad', t: t('px_s_hot_bad') };
-      else h = { c: 'warn', t: t(c && c.on ? 'px_s_hot_need2' : 'px_s_hot_need') };
+      else h = { c: 'warn', t: t(c && c.on ? 'px_s_hot_need2' : 'px_s_need') };
       if (h.c !== 'ok' && h.c !== 'info') h.act = self;
       out.push(Object.assign({ k: 'hot', name: t('kd_hot') }, h));
     }
     return out;
   }
-  /** Форма «Дані для входу» ХТМ — та сама на екрані постачальника (where = pvp) і в рядку ХТМ на сторінці гарячої (gw). */
-  function pxHtmFormO(p, where) {
-    var c = pxCab(p), two = hwaNeed(p), id = p.id, kv = PX.val[id] || {}, fe = PX.ferr[id] || {}, w = p.water || {}, busy = PX.busy === 'htm:' + id || (HC.busy === 'connect' && HC.errP === id) || HWA.busy === id;
-    var cb = HC.busy === 'connect' && (HC.errP === id || PX.cabFor === id) ? { c: 'info', t: t('px_chk_now') } : !c ? { c: 'neutral', t: t('px_c_none'), why: t('px_c_none_s') }
+  /** Розділ «Вхід на сайт ХТМ» — той самий на екрані постачальника (where = pvp) і в рядку ХТМ на сторінці гарячої (gw). */
+  function pxHtmIn(p, where) {
+    var c = pxCab(p), id = p.id, fid = 'htm-' + where, kv = PX.val[id] || {}, fe = PX.ferr[id] || {}, w = p.water || {}, hotM = hwaNeed(p);
+    var busy = PX.busy === 'htm:' + id || (HC.busy === 'connect' && (HC.errP === id || PX.cabFor === id)) || HWA.busy === id;
+    var cb = HC.busy === 'connect' && (HC.errP === id || PX.cabFor === id) ? { c: 'info', t: t('px_chk_now') } : !c ? null
       : c.bad ? { c: 'bad', t: t('px_c_bad'), why: t('px_c_bad_s') } : c.cap ? { c: 'warn', t: t('cb_st_cap'), why: t('cb_htm_cap') }
       : c.via === 'o' ? { c: 'ok', t: t('px_works'), why: t('shp_via_cab') } : hwForeign(p) ? { c: 'warn', t: t('px_c_foreign'), why: t('px_c_foreign_s', { a: hwAcc(p) }) }
-      : { c: 'ok', t: t('px_works'), why: c.accs.length === 1 ? t('px_c_acc', { a: c.accs[0].acc + (c.accs[0].sur ? ' · ' + c.accs[0].sur : '') }) : c.accs.length ? t('px_c_accs', { n: c.accs.length }) : '' };
+      : c.accs.length > 1 && !hcAcc({ place: id }) ? { c: 'warn', t: t('px_c_pick'), why: t('px_c_accs', { n: c.accs.length }) } : { c: 'ok', t: t('px_works') };
     var badPw = HC.err && HC.err.error === 'cab_bad_login' && (HC.errP === id || PX.cabFor === id);
-    var accSel = '';
-    if (c && c.on && c.via !== 'o' && c.accs.length > 1) {
-      var my = hcMine(p)[0] || '', hit = c.accs.filter(function (a) { return a.acc === my; })[0];
-      accSel = pxField({ id: 'px-hacc-' + where, label: t('cb_hacc'), html: '<div class="ctl"><select id="px-hacc-' + where + '" data-act="cb-hacc" data-pid="' + esc(id) + '" data-key="px-hacc-' + where + '">' + (hit ? '' : '<option value="">' + esc(t('cb_hacc0')) + '</option>') +
-        c.accs.map(function (a) { return '<option value="' + esc(a.acc) + '"' + (hit && hit.acc === a.acc ? ' selected' : '') + '>' + esc(a.acc + ' · ' + a.sur) + '</option>'; }).join('') + '</select></div>' });
+    var rows = [], accSel = '';
+    if (c && c.via !== 'o') {
+      rows.push([t('px_c_email'), '<span class="px-v">' + esc(c.login || '') + '</span>'], [t('px_c_pass'), esc(t(c.bad ? 'px_pass_bad' : 'px_pass_kept_s'))]);
+      if (c.on && c.accs.length === 1) rows.push([t('px_r_acc'), '<span class="tn">' + esc(c.accs[0].acc) + '</span>' + (c.accs[0].sur ? ' · ' + esc(c.accs[0].sur) : '')]);
+      if (c.on && c.accs.length > 1) {
+        var my = hcMine(p)[0] || '', hit = c.accs.filter(function (a) { return a.acc === my; })[0];
+        accSel = pxField({ id: 'px-hacc-' + where, label: t('cb_hacc'), html: '<div class="ctl"><select id="px-hacc-' + where + '" data-act="cb-hacc" data-pid="' + esc(id) + '" data-key="px-hacc-' + where + '">' + (hit ? '' : '<option value="">' + esc(t('cb_hacc0')) + '</option>') +
+          c.accs.map(function (a) { return '<option value="' + esc(a.acc) + '"' + (hit && hit.acc === a.acc ? ' selected' : '') + '>' + esc(a.acc + ' · ' + a.sur) + '</option>'; }).join('') + '</select></div>' });
+      }
     }
-    var w1 = { id: 'cab', n: two ? 1 : 0, title: t('px_c_t'), sub: t(two ? 'px_c_s2' : 'px_c_s1'), st: cb, extra: accSel, fields: [
-      { id: 'px-email-' + where, name: 'email', type: 'email', im: 'email', ac: 'username', label: t('px_c_email'), value: kv.email !== undefined ? kv.email : c && c.via !== 'o' ? c.login : '', err: fe.email },
-      { id: 'px-pass-' + where, name: 'pass', type: PX.show ? 'text' : 'password', ac: hcPlace(p) || !c ? 'new-password' : 'current-password', label: t('px_c_pass'),
-        hint: t(c && c.via !== 'o' && !c.bad ? 'px_pass_kept' : 'px_pass_h'), value: badPw ? '' : kv.pass || '', err: fe.pass,
-        after: '<label class="px-show small"><input type="checkbox" data-act="px-show"' + (PX.show ? ' checked' : '') + '> ' + esc(t('hc_show')) + '</label>' }] };
-    var ways = [w1];
-    if (two) {
-      var accs = c && c.on ? c.accs : [], vsur = String(w.surname || '').trim(), av = kv.acc !== undefined ? kv.acc : waccOf(p, 'hot'), sv = kv.sur !== undefined ? kv.sur : String(w.hsur || '').trim(), chips = '';
-      if ((!dgt(av) || hwForeign(p)) && accs.length) chips += accs.map(function (x) { return '<button type="button" class="chip" data-act="px-fill" data-v="' + esc(x.acc) + '" data-s="' + esc(x.sur || '') + '" data-key="px-fill-' + esc(x.acc) + '">' + esc(t('px_fill', { a: x.acc + (x.sur ? ' · ' + x.sur : '') })) + '</button>'; }).join('');
-      if (!sv && vsur) chips += '<button type="button" class="chip" data-act="px-fill" data-s="' + esc(vsur) + '" data-key="px-fill-vk">' + esc(t('gwd_same', { s: vsur })) + '</button>';
-      var as = hwaSt(p);
-      ways.push({ id: 'acc', n: 2, title: t('hwa_a_t'), sub: t('px_a_s'), st: as, extra: chips ? '<p class="px-chips">' + chips + '</p>' : '', fields: [
-        { id: 'px-acc-' + where, name: 'acc', num: true, label: t('px_a_acc'), hint: t('px_a_acc_h'), value: av, err: fe.acc },
-        { id: 'px-sur-' + where, name: 'sur', ac: 'family-name', cap: 'characters', label: t('px_a_sur'), hint: t('px_a_sur_h'), value: sv, err: fe.sur }] });
-    }
+    // рахунок гарячої вписано, а в кабінеті його немає — рахунки кабінету кнопками «Взяти …» (одним дотиком, без форми)
+    if (c && c.on && c.via !== 'o' && hwForeign(p) && c.accs.length) accSel += '<p class="px-chips">' + c.accs.map(function (x) { return '<button type="button" class="chip" data-act="px-usecab" data-pid="' + esc(id) + '" data-v="' + esc(x.acc) + '" data-s="' + esc(x.sur || '') + '" data-key="px-usecab-' + esc(x.acc) + '">' + esc(t('px_usecab', { a: x.acc })) + '</button>'; }).join('') + '</p>';
+    var wCab = { id: 'cab', title: t('px_c_t'), desc: t('px_c_d'), altT: t('px_c_alt'), stored: !!c, st: cb, rows: rows, extra: accSel, editT: t(c && c.bad ? 'px_c_edit_bad' : 'px_edit'),
+      fields: [
+        { id: 'px-email-' + where, name: 'email', type: 'email', im: 'email', ac: 'username', label: t('px_c_email'), value: kv.email !== undefined ? kv.email : c && c.via !== 'o' ? c.login : '', err: fe.email },
+        { id: 'px-pass-' + where, name: 'pass', type: PX.show ? 'text' : 'password', ac: hcPlace(p) || !c ? 'new-password' : 'current-password', label: t(c && c.via !== 'o' && !c.bad ? 'px_c_pass_new' : 'px_c_pass'),
+          hint: t(c && c.via !== 'o' && !c.bad ? 'px_pass_keep' : 'px_pass_h'), value: badPw ? '' : kv.pass || '', err: fe.pass,
+          after: '<label class="px-show small"><input type="checkbox" data-act="px-show"' + (PX.show ? ' checked' : '') + '> ' + esc(t('hc_show')) + '</label>' }] };
+    var vsur = String(w.surname || '').trim(), av = kv.acc !== undefined ? kv.acc : pxAccOn(p) ? waccOf(p, 'hot') : '', sv = kv.sur !== undefined ? kv.sur : pxAccOn(p) ? String(w.hsur || '').trim() : '';
+    var as = pxAccOn(p) ? hwaSt(p) : null;
+    var wAcc = { id: 'acc', title: t('hwa_a_t'), desc: t('px_a_d'), altT: t('px_a_alt'), stored: pxAccOn(p), st: as ? { c: as.c, t: as.t, why: as.c === 'ok' || as.c === 'info' ? '' : as.why } : null,
+      rows: [[t(hotM ? 'px_a_acc' : 'px_r_acc'), '<span class="tn">' + esc(dgt(waccOf(p, 'hot'))) + '</span>'], [t('px_a_sur'), esc(String(w.hsur || '').trim())]],
+      chips: !sv && vsur ? '<p class="px-chips"><button type="button" class="chip" data-act="px-fill" data-s="' + esc(vsur) + '" data-key="px-fill-vk">' + esc(t('gwd_same', { s: vsur })) + '</button></p>' : '',
+      del: c && pxAccOn(p) ? '<button type="button" class="linkbtn px-rm" data-act="px-rm" data-w="acc" data-pid="' + esc(id) + '" data-key="px-rm-acc">' + esc(t('px_rm')) + '</button>' : '',
+      fields: [
+        { id: 'px-acc-' + where, name: 'acc', num: true, label: t(hotM ? 'px_a_acc' : 'px_r_acc'), hint: t(hotM ? 'px_a_acc_h' : 'px_a_acc_h0'), value: av, err: fe.acc },
+        { id: 'px-sur-' + where, name: 'sur', ac: 'family-name', cap: 'characters', label: t('px_a_sur'), hint: t('px_a_sur_h'), value: sv, err: fe.sur }] };
+    var ck = hwaChk(p), last = Math.max(c && c.at ? Math.round((Date.parse(c.at) || 0) / 1000) : 0, pxAccOn(p) && ck && ck.at || 0);
+    var cBusy = (HC.busy === 'check' || HWA.busy === id);
     var err = PX.err[id] || (HC.err && (HC.errP === id || PX.cabFor === id) && HC.busy !== 'connect' ? HC.err.human : '');
-    return { id: 'htm-' + where, attrs: ' data-px="htm" data-pid="' + esc(id) + '" data-w="' + esc(where) + '"', lead: t(two ? 'px_htm_lead2' : 'px_htm_lead1'), ways: ways, err: err, busy: busy, note: t('px_consent', { o: 'ХТМ' }) };
+    return pxIn({ id: fid, pid: id, attrs: ' data-px="htm" data-pid="' + esc(id) + '" data-w="' + esc(where) + '"', head: t('px_in_htm'), ask: t('px_ask_htm'), ways: [wCab, wAcc],
+      err: err, busy: busy, note: t('px_consent', { o: 'ХТМ' }),
+      chk: c || pxAccOn(p) ? { t: pxChkT(last) + ' ' + t('px_chk_bg'), btn: pxChkBtn(' data-act="px-check" data-px="htm" data-pid="' + esc(id) + '" data-key="px-check"', cBusy) } : null });
   }
   /** Екран постачальника квартири — ХТМ. */
   function pxHtm(g, p) {
     if (!hcOn()) return pxPage({ key: 'prefs-cab-htm', org: g.org, tone: 'neutral', st: t('px_none'), more: cbLine('', '', t('pc_htm_off')) + cbLoginBox() + cbHtmCtc() });
     hcLoad(); if (!HC.st) return pxPage({ key: 'prefs-cab-htm', org: g.org, tone: 'neutral', st: t('hc_loading') });
-    var c = pxCab(p), id = esc(p.id), sends = pxHtmSends(p, g), tn = pxTone(sends, !!c || hwaHas(p)), ck = hwaChk(p);
-    var last = Math.max(c && c.at ? Math.round((Date.parse(c.at) || 0) / 1000) : 0, ck && ck.at || 0), busy = !!HC.busy || !!HWA.busy || PX.busy === 'htm:' + p.id;
-    var chk = { t: (last ? t('px_chk_at', { d: lbWhen(last) }) : t('px_chk_0')) + (c || hwaHas(p) ? ' ' + t('px_chk_bg') : ''), btn: c || hwaHas(p) ? pxChkBtn(' data-act="px-check" data-px="htm" data-pid="' + id + '" data-key="px-check"', busy && (HC.busy === 'check' || HWA.busy === p.id)) : '' };
+    var c = pxCab(p), id = esc(p.id), sends = pxHtmSends(p, g), tn = pxTone(sends, !!c || hwaHas(p)), busy = !!HC.busy || !!HWA.busy || PX.busy === 'htm:' + p.id;
     var opts = [], heat = g.ks.indexOf('heat') >= 0 || cbLive(cbHeatM(p)), m = Math.round(((HC.st && HC.st.autoDelay) || 600) / 60);
     if (heat && c && c.on && c.via !== 'o') opts.push({ key: 'prefs-htm-auto', t: t('ha_t'), s: t('px_auto_s', { m: m }), on: c.auto, dis: !!HC.busy, attrs: c.via === 'p' ? ' data-act="hc-pauto" data-pid="' + id + '"' : ' data-act="hc-auto"' });
     if (heat && c && c.on) opts.push({ key: 'prefs-htm-bills', t: t('pc_vkb_t'), s: t('px_bills_s'), on: hcbOn(), dis: !hcbPlaces().length, attrs: ' data-act="hcb-auto"' });
     var jobs = (HC.st.jobs || []).filter(function (j) { return j.place === p.id; });
     var off = c && c.via !== 'o' || hwaHas(p) ? '<button class="btn danger quiet" type="button" data-act="px-off" data-px="htm" data-pid="' + id + '" data-key="px-off"' + (busy ? ' disabled' : '') + '>' + esc(t('px_off_htm')) + '</button>' : '';
-    return pxPage({ key: 'prefs-cab-htm', org: g.org, tone: tn.tone, st: tn.st, sends: sends, chk: chk, form: pxForm(pxHtmFormO(p, 'pvp')), opts: opts, last: pxJobTxt(jobs[0]),
+    return pxPage({ key: 'prefs-cab-htm', org: g.org, tone: tn.tone, st: tn.st, sends: sends, last: pxJobTxt(jobs[0]), login: pxHtmIn(p, 'pvp'), opts: opts,
       more: cbHtmCtc() + trustBox('htm', '', 'trust-prefs-htm'), off: off });
   }
   function pxAccOff(p) { if (HC.st && HC.st.accs) delete HC.st.accs[p.id]; Y().api('POST', '/cab/htm/accoff', { place: p.id }).then(function () {}, function () {}); }
@@ -2555,82 +2597,82 @@
     var c = pxCab(p);
     if (c && c.via === 'p') hcCall('check', '/cab/htm/check', { place: p.id, acc: (hcAcc({ place: p.id }) || {}).acc || '' }, function (ck) { hcChecked(ck); hcLoad(true); });
     else if (c && c.via === 'm') hcCall('check', '/cab/htm/check', { acc: (hcAcc({ place: p.id }) || {}).acc || '' }, function (ck) { hcChecked(ck); hcLoad(true); });
-    if (hwaHas(p) && !pxInCab(p)) hwaCheck(p);
+    if (pxAccOn(p)) hwaCheck(p);
   }
+  /** «Зберегти й перевірити»: лише обраний спосіб (data-way) — другий не чіпаємо. */
   function pxHtmSave(f) {
     var p = place(f.getAttribute('data-pid')); if (!p || HC.busy || HWA.busy) return;
-    var el = function (n) { return f.elements[n]; }, g = function (n) { var x = el(n); return x ? String(x.value || '').trim() : ''; };
-    var email = g('email').toLowerCase(), pass = el('pass') ? el('pass').value : '', accRaw = g('acc'), acc = dgt(accRaw), sur = g('sur').replace(/\s+/g, ' '), two = !!el('acc');
-    var c = pxCab(p), fe = {}, cur = c && c.via !== 'o' ? String(c.login || '').toLowerCase() : '';
-    PX.val[p.id] = { email: g('email'), pass: pass, acc: accRaw, sur: g('sur') };
-    var w1 = email !== '' && (email !== cur || pass !== '' || !!(c && c.bad));
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fe.email = t('px_e_email');
-    else if (w1 && !pass) fe.pass = t(c && c.bad ? 'px_e_pass_new' : 'px_e_pass');
-    if (!email && pass) fe.email = t('px_e_email0');
-    var w = p.water || {}, w2 = two && (acc !== dgt(waccOf(p, 'hot')) || sur.toUpperCase() !== String(w.hsur || '').trim().toUpperCase());
-    if (two && (accRaw || sur)) { if (acc.length < 5) fe.acc = t('gwd_bad_acc'); else if (sur.length < 2 || !/^[\p{L}'’ʼ\- ]+$/u.test(sur)) fe.sur = t('gwd_bad_sur'); else if (/[ыэъёЫЭЪЁ]/.test(sur)) fe.sur = t('gwd_bad_ukr'); }
-    if (!email && !(two && (accRaw || sur)) && !c && !hwaHas(p)) fe.email = t(two ? 'px_e_none2' : 'px_e_email0');
-    var bad = Object.keys(fe);
-    if (bad.length) { PX.ferr[p.id] = fe; PX.err[p.id] = t('px_e_fix'); render(true); var x = el(bad[0]); if (x) x.focus(); return; }
-    delete PX.ferr[p.id]; delete PX.err[p.id]; HC.err = null;
-    if (w2) { if (accRaw || sur) hwaPut(p, acc, sur); else { hwaPut(p, '', ''); pxAccOff(p); } }
-    var acck = function () { if (two && hwaHas(p) && !pxInCab(p)) hwaCheck(p); };
-    if (w1) {
-      // 185-я: вхід, вписаний тут, — вхід цієї квартири (основний не чіпаємо); виняток — основний перестав пускати й це той самий логін: оновлюємо його (полагодити всім квартирам)
-      var main = !hcPlace(p) && !hcMember(p) && HC.st && HC.st.connected && HC.st.state === 'bad_login' && String(HC.st.login || '').toLowerCase() === email;
-      PX.cabFor = p.id;
-      hcCall('connect', '/cab/htm/connect', Object.assign({ email: email, password: pass, phone: (S.contacts || {}).phone || '', consent: true }, main ? {} : { place: p.id }), function (j) {
-        HC.st = j; HC.at = Date.now(); PX.show = false; delete PX.val[p.id]; if (hcForms()) save(); toast(t('px_saved'));
-        hcCall('check', '/cab/htm/check', Object.assign({ acc: (hcAcc({ place: p.id }) || {}).acc || '' }, main ? {} : { place: p.id }), function (ck) { hcChecked(ck); hcLoad(true); acck(); });
-      });
-      return;
+    var fid = f.getAttribute('data-f'), way = f.getAttribute('data-way') || 'cab', el = function (n) { return f.elements[n]; }, g = function (n) { var x = el(n); return x ? String(x.value || '').trim() : ''; };
+    var c = pxCab(p), fe = {}, cur = c && c.via !== 'o' ? String(c.login || '').toLowerCase() : '', bad;
+    if (way === 'acc') {
+      var accRaw = g('acc'), acc = dgt(accRaw), sur = g('sur').replace(/\s+/g, ' ');
+      PX.val[p.id] = { acc: accRaw, sur: g('sur') };
+      if (acc.length < 5) fe.acc = t(accRaw ? 'gwd_bad_acc' : 'px_e_acc0'); else if (sur.length < 2 || !/^[\p{L}'’ʼ\- ]+$/u.test(sur)) fe.sur = t(sur ? 'gwd_bad_sur' : 'px_e_sur0'); else if (/[ыэъёЫЭЪЁ]/.test(sur)) fe.sur = t('gwd_bad_ukr');
+      bad = Object.keys(fe); if (bad.length) { PX.ferr[p.id] = fe; PX.err[p.id] = t('px_e_fix'); render(true); var x0 = el(bad[0]); if (x0) x0.focus(); return; }
+      pxEdDone(fid, p.id); hwaPut(p, acc, sur);
+      if (pxInCab(p)) { toast(t('px_a_incab_t')); render(true); return; }   // рахунок є в кабінеті — надсилаємо входом e-mail, окремо цей вхід не працює
+      toast(t('px_saved')); render(true); hwaCheck(p); return;
     }
-    delete PX.val[p.id];
-    if (!w2) { pxHtmCheck(p); return; }   // нічого не міняли — перевірити, що є
-    toast(t('px_saved')); render(true); acck();
+    var email = g('email').toLowerCase(), pass = el('pass') ? el('pass').value : '';
+    PX.val[p.id] = { email: g('email'), pass: pass };
+    if (!email) fe.email = t('px_e_email0'); else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fe.email = t('px_e_email');
+    else if (!pass && (email !== cur || !c || c.bad)) fe.pass = t(c && c.bad ? 'px_e_pass_new' : 'px_e_pass');
+    bad = Object.keys(fe); if (bad.length) { PX.ferr[p.id] = fe; PX.err[p.id] = t('px_e_fix'); render(true); var x = el(bad[0]); if (x) x.focus(); return; }
+    delete PX.ferr[p.id]; delete PX.err[p.id]; HC.err = null;
+    if (email === cur && !pass) { pxEdDone(fid, p.id); render(true); pxHtmCheck(p); return; }   // нічого не змінили — лише перевірити
+    // 185-я: вхід, вписаний тут, — вхід цієї квартири (основний не чіпаємо); виняток — основний перестав пускати й це той самий логін: оновлюємо його (полагодити всім квартирам)
+    var main = !hcPlace(p) && !hcMember(p) && HC.st && HC.st.connected && HC.st.state === 'bad_login' && String(HC.st.login || '').toLowerCase() === email;
+    PX.cabFor = p.id;
+    hcCall('connect', '/cab/htm/connect', Object.assign({ email: email, password: pass, phone: (S.contacts || {}).phone || '', consent: true }, main ? {} : { place: p.id }), function (j) {
+      HC.st = j; HC.at = Date.now(); PX.show = false; pxEdDone(fid, p.id); if (hcForms()) save(); toast(t('px_saved'));
+      hcCall('check', '/cab/htm/check', Object.assign({ acc: (hcAcc({ place: p.id }) || {}).acc || '' }, main ? {} : { place: p.id }), function (ck) { hcChecked(ck); hcLoad(true); });
+    });
   }
 
-  // ---------- Водоканал: особовий рахунок і прізвище квартири ----------
-  function pxVkFormO(p, where) {
-    var w = p.water || {}, id = p.id, kv = PX.val['vk:' + id] || {}, fe = PX.ferr['vk:' + id] || {}, ck = CB.vk[id], pc = w.chk, busy = CB.busy === 'vk:' + id, has = cbVkOk(p);
+  // ---------- Водоканал: особовий рахунок і прізвище квартири (один спосіб) ----------
+  function pxVkIn(p, where) {
+    var w = p.water || {}, id = p.id, k = 'vk:' + id, kv = PX.val[k] || {}, fe = PX.ferr[k] || {}, ck = CB.vk[id], pc = w.chk, busy = CB.busy === 'vk:' + id, has = cbVkOk(p), down = vkcDown();
     var okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null;
-    var st = busy ? { c: 'info', t: t('px_chk_now') } : !has ? { c: 'neutral', t: t('px_a_none'), why: t('px_vk_none_s') } : okChk === false ? { c: 'bad', t: t('px_a_bad'), why: ck && ck.err ? ck.err : t('px_vk_bad_s') }
-      : okChk ? { c: 'ok', t: t('px_works'), why: ck && ck.ok ? t(ck.done && !ck.n ? 'cb_vk_done' : 'cb_vk_ok', { n: ck.n, a: ck.addr ? ' (' + ck.addr + ')' : '' }) : t('px_vk_n', { n: pc.n || 0 }) } : { c: 'info', t: t('hwa_st_set'), why: t('px_unchk') };
-    return { id: 'vk-' + where, attrs: ' data-px="vk" data-pid="' + esc(id) + '" data-w="' + esc(where) + '"', lead: '', busy: busy, err: PX.err['vk:' + id] || '', note: t('px_consent_vk'),
-      ways: [{ id: 'vk', n: 0, title: t('hwa_a_t'), sub: t('px_vk_s'), st: st, fields: [
+    var st = busy ? { c: 'info', t: t('px_chk_now') } : okChk === false ? { c: 'bad', t: t('px_a_bad'), why: ck && ck.err ? ck.err : t('px_vk_bad_s') }
+      : okChk ? { c: 'ok', t: t('px_works'), why: '' } : { c: 'info', t: t('hwa_st_set'), why: '' };   // «ще не перевіряли» — рядком «Перевірено …» нижче, не двічі
+    var n = ck && ck.ok ? ck.n : pc && pc.ok ? pc.n : null, rows = [[t('px_r_acc'), '<span class="tn">' + esc(waccW(w, 'cold')) + '</span>'], [t('px_a_sur'), esc(String(w.surname || '').trim())]];
+    if (okChk && n) rows.push([t('px_r_meters'), esc(String(n))]);
+    var at = ck && ck.ok ? Math.round(Date.now() / 1000) : pc && pc.at ? Math.round(pc.at / 1000) : 0;
+    return pxIn({ id: 'vk-' + where, pid: k, attrs: ' data-px="vk" data-pid="' + esc(id) + '" data-w="' + esc(where) + '"', head: t('px_in_vk'), busy: busy, err: PX.err[k] || '', note: t('px_consent_vk'),
+      chk: has ? { t: down ? t('px_vk_site_down') : pxChkT(at) + ' ' + t('px_vk_site_bg'), btn: pxChkBtn(' data-act="cb-vchk" data-pid="' + esc(id) + '" data-key="px-check"', busy || down) } : null,
+      ways: [{ id: 'vk', title: t('hwa_a_t'), desc: t('px_vk_s'), stored: has, st: st, rows: rows, fields: [
         { id: 'px-vacc-' + where, name: 'acc', num: true, label: t('px_vk_acc'), hint: t('px_vk_acc_h'), value: kv.acc !== undefined ? kv.acc : waccW(w, 'cold'), err: fe.acc },
-        { id: 'px-vsur-' + where, name: 'sur', ac: 'family-name', cap: 'characters', label: t('px_a_sur'), hint: t('px_a_sur_h'), value: kv.sur !== undefined ? kv.sur : String(w.surname || ''), err: fe.sur }] }] };
+        { id: 'px-vsur-' + where, name: 'sur', ac: 'family-name', cap: 'characters', label: t('px_a_sur'), hint: t('px_a_sur_h'), value: kv.sur !== undefined ? kv.sur : String(w.surname || ''), err: fe.sur }] }] });
   }
   function pxVk(g, p) {
     if (!hcOn()) return pxPage({ key: 'prefs-cab-vk', org: g.org, tone: 'neutral', st: t('px_none'), more: cbLoginBox() });
     vjLoad(); vksLoad();
     var w = p.water || {}, id = esc(p.id), down = vkcDown(), has = cbVkOk(p), ck = CB.vk[p.id], pc = w.chk, okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null;
-    var s = !has ? { c: 'warn', t: t('px_s_vk_need') } : okChk === false ? { c: 'bad', t: t('px_s_vk_bad') } : down ? { c: 'warn', t: t('px_vk_down') } : { c: okChk ? 'ok' : 'info', t: t('px_s_vk', { a: waccW(w, 'cold') }) };
+    var s = !has ? { c: 'warn', t: t('px_s_vk_need') } : okChk === false ? { c: 'bad', t: t('px_s_vk_bad') } : down ? { c: 'info', t: t('px_vk_down') } : { c: okChk ? 'ok' : 'info', t: t(okChk ? 'px_s_bg' : 'px_s_bg_chk') };
     var sends = [], hot = (w.meters || []).filter(cbLive).some(function (m) { return m.kind === 'hot'; }) && hotIsHtm(p);
     if ((w.meters || []).filter(cbLive).some(function (m) { return m.kind !== 'hot'; }) || !hot) sends.push(Object.assign({ k: 'cold', name: t('kd_cold') }, s));
     if (hot) sends.push(Object.assign({ k: 'hot', name: t('px_vk_hot') }, s));
-    var tn = pxTone(sends, has), at = ck && ck.ok ? Date.now() / 1000 : pc && pc.at ? pc.at / 1000 : 0;
-    var chk = { t: down ? t('px_vk_site_down') : (at ? t('px_chk_at', { d: lbWhen(Math.round(at)) }) : t('px_chk_0')) + ' ' + t('px_vk_site_bg'), btn: has ? pxChkBtn(' data-act="cb-vchk" data-pid="' + id + '" data-key="px-check"', CB.busy === 'vk:' + p.id || down) : '' };
-    var m = Math.round(((VJ.st && VJ.st.autoDelay) || 600) / 60), opts = [
+    var tn = pxTone(sends, has);
+    var m = Math.round(((VJ.st && VJ.st.autoDelay) || 600) / 60), opts = has ? [
       { key: 'prefs-vk-auto', t: t('px_vk_auto_t'), s: t('pc_vk_auto_p', { m: m }), on: vjAutoOnP(p), dis: !!VJ.busy || !VJ.st, attrs: ' data-act="vj-auto" data-pid="' + id + '"' },
-      { key: 'prefs-vk-bills', t: t('pc_vkb_t'), s: t('pc_vkb_sub'), on: vkbOn(), dis: !places().some(vkbAcc), attrs: ' data-act="vkb-auto"' }];
+      { key: 'prefs-vk-bills', t: t('pc_vkb_t'), s: t('pc_vkb_sub'), on: vkbOn(), dis: !places().some(vkbAcc), attrs: ' data-act="vkb-auto"' }] : [];
     var jobs = ((VJ.st && VJ.st.jobs) || []).filter(function (j) { return j.place === p.id; });
-    return pxPage({ key: 'prefs-cab-vk', org: g.org, tone: down && tn.tone === 'ok' ? 'warn' : tn.tone, st: down && tn.tone === 'ok' ? t('px_vk_down_p') : tn.st, sends: sends, chk: chk,
-      form: pxForm(pxVkFormO(p, 'pvp')) + (VJ.err && !VJ.errFor ? '<p class="px-err" role="alert">' + ico('alert', 18) + '<span>' + esc(VJ.err.human) + '</span></p>' : ''),
-      opts: opts, last: pxJobTxt(jobs[0]), more: trustBox('vk', '', 'trust-prefs-vk') });
+    return pxPage({ key: 'prefs-cab-vk', org: g.org, tone: tn.tone, st: tn.st, sends: sends, last: pxJobTxt(jobs[0]),
+      login: pxVkIn(p, 'pvp') + (VJ.err && !VJ.errFor ? '<p class="px-err" role="alert">' + ico('alert', 18) + '<span>' + esc(VJ.err.human) + '</span></p>' : ''),
+      opts: opts, more: trustBox('vk', '', 'trust-prefs-vk') });
   }
   function pxVkSave(f) {
     var p = place(f.getAttribute('data-pid')); if (!p || CB.busy) return;
     var g = function (n) { var x = f.elements[n]; return x ? String(x.value || '').trim() : ''; }, accRaw = g('acc'), acc = dgt(accRaw), sur = g('sur').replace(/\s+/g, ' '), fe = {}, k = 'vk:' + p.id;
     PX.val[k] = { acc: accRaw, sur: g('sur') };
-    if (acc.length < 5) fe.acc = t('gwd_bad_acc'); else if (sur.length < 2 || !/^[\p{L}'’ʼ\- ]+$/u.test(sur)) fe.sur = t('gwd_bad_sur'); else if (/[ыэъёЫЭЪЁ]/.test(sur)) fe.sur = t('gwd_bad_ukr');
+    if (acc.length < 5) fe.acc = t(accRaw ? 'gwd_bad_acc' : 'px_e_acc0'); else if (sur.length < 2 || !/^[\p{L}'’ʼ\- ]+$/u.test(sur)) fe.sur = t(sur ? 'gwd_bad_sur' : 'px_e_sur0'); else if (/[ыэъёЫЭЪЁ]/.test(sur)) fe.sur = t('gwd_bad_ukr');
     var bad = Object.keys(fe); if (bad.length) { PX.ferr[k] = fe; PX.err[k] = t('px_e_fix'); render(true); var x = f.elements[bad[0]]; if (x) x.focus(); return; }
-    delete PX.ferr[k]; delete PX.err[k]; delete PX.val[k];
+    pxEdDone(f.getAttribute('data-f'), k);
     var ch = cbVkSet(p.id, 'account', acc); ch = cbVkSet(p.id, 'surname', sur) || ch; if (ch && VJ.errFor) { VJ.err = null; VJ.errFor = null; }
     if (ch) toast(t('px_saved')); cbVkCheck(p.id);
   }
 
-  // ---------- Місцеві КП (LocalBot): поля, яких просить бот ----------
+  // ---------- Місцеві КП (LocalBot): поля, яких просить бот (один спосіб) ----------
   function pxLbFld(b, f, dr, ip, kept, err) {
     var lka = f === 'login' && b.lk === 'acc', pser = f === 'pass' && b.pk === 'serial';
     var lbl = t(f === 'acc' && b.fmt === 'code' ? 'lb_f_code' : f === 'acc' && b.accl === 'contract' ? 'lb_f_contract' : lka ? 'lb_f_login_acc' : f === 'addr' && b.flow === 'aspx' ? 'lb_f_addr2' : pser ? 'lb_f_mser' : 'lb_f_' + f);
@@ -2653,21 +2695,27 @@
     if (b.pk === 'serial' && !dr.pass) { var ms = ((p.water && p.water.meters) || []).filter(function (m) { return cbLive(m) && m.serial; })[0]; if (ms) dr.pass = ms.serial; }
     if (b.need.indexOf('acc') >= 0 && !dr.acc && r.k !== 'water') { var em = (p.meters || []).filter(function (m) { return cbLive(m) && m.kind === r.k && dgt(m.account); })[0]; if (em) dr.acc = dgt(em.account); }
     if (b.need.indexOf('acc') >= 0 && !dr.acc && r.k === 'water' && dgt(waccOf(p, 'cold'))) dr.acc = dgt(waccOf(p, 'cold'));
-    var ws = busy ? { c: 'info', t: t('px_chk_now') } : !c ? { c: 'neutral', t: t('px_a_none') } : chk.ok === false ? { c: 'bad', t: t('px_a_bad'), why: t('cb_lb_chk_bad', { d: chk.at ? lbWhen(chk.at) : '' }) }
-      : { c: 'ok', t: t('px_works'), why: b.t === 'mail' ? t('cb_lb_mail', { to: b.to || '' }) : chk.meters ? t('lb_on_meters', { n: chk.meters }) : t('cb_lb_ok') };
+    var ws = busy ? { c: 'info', t: t('px_chk_now') } : !c ? null : chk.ok === false ? { c: 'bad', t: t('px_a_bad'), why: t('cb_lb_chk_bad', { d: chk.at ? lbWhen(chk.at) : '' }) }
+      : { c: 'ok', t: t('px_works'), why: '' };
     var lead = t('lb_lead_' + b.t + (b.flow === 'aspx' ? '2' : b.t === 'mail' && b.need.indexOf('dist') >= 0 ? '2' : b.t === 'mail' && b.need.length === 1 ? '1' : b.t === 'mail' && b.need.join() === 'acc,addr' ? '3' : b.t === 'cab' && b.lk === 'acc' ? '1' : b.pk === 'serial' ? '3' : ''), { org: org });
-    var extra = (b.t === 'mail' && b.to ? cpList([cpRow(t('cb_lb_to'), b.to, '', '', 'cb-lb-to-' + p.id)]) : '') + (b.win ? cbLine('muted', '', t('lb_win', { a: b.win[0], b: b.win[1] })) : '');
-    var form = pxForm({ id: 'lb', attrs: ' data-act="lb-conn" data-bot="' + esc(bot) + '" data-pl="' + esc(p.id) + '"', hidden: '<input type="hidden" name="lb-consent" value="1">', lead: '', busy: busy,
-      err: LB.err && LB.errK === k ? LB.err.human : '', note: t('px_consent', { o: org }),
-      ways: [{ id: 'lb', n: 0, title: t(b.t === 'mail' ? 'px_lb_mail' : b.t === 'cab' ? 'px_lb_cab' : 'px_lb_form'), sub: lead, st: ws, extra: extra, fields: b.need.map(function (f) { return pxLbFld(b, f, dr, ip, c && c.pass); }) }] });
+    var flds = b.need.map(function (f) { return pxLbFld(b, f, dr, ip, c && c.pass); });
+    // підсумок: що збережено (пароль — лише «збережено»), куди лист, вікно прийому
+    var rows = c ? b.need.map(function (f, i) {
+      var v = f === 'pass' ? (b.pk === 'serial' && c.pass && c.pass !== true ? String(c.pass) : t('px_pass_kept_s')) : f === 'dist' ? ((b.dists || []).filter(function (o) { return o[0] === c.dist; })[0] || [])[S.lang === 'ru' ? 2 : 1] || '' : String(c[f] || '');
+      return [flds[i].label, '<span class="px-v">' + esc(v) + '</span>']; }) : [];
+    if (c && b.t === 'mail' && b.to) rows.push([t('cb_lb_to'), '<span class="px-v">' + esc(b.to) + '</span>']);
+    if (c && chk.meters) rows.push([t('px_r_meters'), esc(String(chk.meters))]);
+    var login = pxIn({ id: 'lb', pid: 'lb:' + p.id, attrs: ' data-act="lb-conn" data-bot="' + esc(bot) + '" data-pl="' + esc(p.id) + '"', hidden: '<input type="hidden" name="lb-consent" value="1">', busy: busy,
+      head: t('px_in_data'), err: LB.err && LB.errK === k ? LB.err.human : '', note: t('px_consent', { o: org }),
+      chk: c ? { t: pxChkT(chk.at) + (b.win ? ' ' + t('lb_win', { a: b.win[0], b: b.win[1] }) : '') } : null,
+      ways: [{ id: 'lb', title: t(b.t === 'mail' ? 'px_lb_mail' : b.t === 'cab' ? 'px_lb_cab' : 'px_lb_form'), desc: lead, stored: !!c, st: ws, rows: rows, fields: flds }] });
     var on = c && c.bg !== false && chk.ok !== false, sends = g.ks.map(function (kk) {
-      return { k: kk, name: cbKw(kk), c: on ? 'ok' : c && chk.ok === false ? 'bad' : c ? 'neutral' : 'warn', t: t(on ? (b.t === 'mail' ? 'px_s_lb_mail' : 'px_s_lb') : c && chk.ok === false ? 'px_s_lb_bad' : c ? 'px_s_lb_off' : 'px_s_lb_need', { to: b.to || '' }) };
+      return { k: kk, name: cbKw(kk), c: on ? 'ok' : c && chk.ok === false ? 'bad' : c ? 'neutral' : 'warn', t: t(on ? (b.t === 'mail' ? 'px_s_lb_mail' : 'px_s_bg') : c && chk.ok === false ? 'px_s_lb_bad' : c ? 'px_s_lb_off' : 'px_s_lb_need', { to: b.to || '' }) };
     });
     var tn = pxTone(sends, !!c), jb = (st.jobs || [])[0];
-    return pxPage({ key: key, org: org, tone: tn.tone, st: c && c.bg === false && chk.ok !== false ? t('px_bg_off') : tn.st, sends: sends,
-      chk: c ? { t: (chk.at ? t('px_chk_at', { d: lbWhen(chk.at) }) : t('px_chk_0')) } : null, form: form,
+    return pxPage({ key: key, org: org, tone: tn.tone, st: c && c.bg === false && chk.ok !== false ? t('px_bg_off') : tn.st, sends: sends, last: c ? pxJobTxt(jb) : '', login: login,
       opts: c ? [{ key: 'cb-lb-bg-' + p.id, t: t('cb_bg'), s: t('cb_bg_lb'), on: c.bg !== false, dis: !!LB.busy, attrs: ' data-act="cb-lbbg" data-bot="' + esc(bot) + '" data-pl="' + esc(p.id) + '"' }] : [],
-      last: c ? pxJobTxt(jb) : '', more: trustBox('lb', org, 'trust-cb-' + bot),
+      more: trustBox('lb', org, 'trust-cb-' + bot),
       off: c ? '<button class="btn danger quiet" type="button" data-act="lb-off" data-bot="' + esc(bot) + '" data-pl="' + esc(p.id) + '" data-key="cb-lb-off-' + esc(p.id) + '"' + (LB.busy ? ' disabled' : '') + '>' + esc(t('cb_off')) + '</button>' : '' });
   }
 
@@ -2676,14 +2724,33 @@
     var f = e.target; if (!f || !f.classList || !f.classList.contains('px-form')) return;
     var k = f.getAttribute('data-px'); if (k === 'htm') { e.preventDefault(); pxHtmSave(f); } else if (k === 'vk') { e.preventDefault(); pxVkSave(f); }
   });
+  // вибір способу — поля під обраним, без перемальовування сторінки (набране в іншому лишається)
+  document.addEventListener('change', function (e) {
+    var el = e.target; if (!el || el.getAttribute('data-act') !== 'px-pick') return;
+    var f = el.closest('form'), v = el.value; if (!f) return;
+    f.setAttribute('data-way', v); PX.pick[f.getAttribute('data-f') + ':' + (f.getAttribute('data-pid') || f.getAttribute('data-pl') || '')] = v;
+    f.querySelectorAll('.px-r').forEach(function (r) { var on = r.querySelector('input[data-act="px-pick"]').value === v; r.classList.toggle('on', on); var b = r.querySelector('.px-r-b'); if (b) b.hidden = !on; });
+    var first = f.querySelector('.px-r.on .px-r-b input:not([type=checkbox])'); if (first && !first.value) setTimeout(function () { try { first.focus({ preventScroll: true }); } catch (_) {} }, 0);
+  });
   document.addEventListener('click', function (e) {
     var el = e.target.closest && e.target.closest('[data-act^="px-"]'); if (!el) return;
     var a = el.getAttribute('data-act'), f = el.closest('form');
+    if (a === 'px-pick') return;   // радіо — подія change
     if (a === 'px-show') { PX.show = !!el.checked; (f ? f.querySelectorAll('input[name="pass"],input[name="lb-pass"]') : []).forEach(function (x) { x.type = PX.show ? 'text' : 'password'; }); return; }
-    e.preventDefault(); var p = place(el.getAttribute('data-pid') || (f && f.getAttribute('data-pid')) || '');
+    e.preventDefault();
+    if (a === 'px-edit' || a === 'px-cancel') {
+      var fid = el.getAttribute('data-f'), pid = el.getAttribute('data-pid') || '';
+      if (a === 'px-edit') { PX.ed[fid + ':' + pid] = el.getAttribute('data-w'); PX.pick[fid + ':' + pid] = el.getAttribute('data-w'); } else pxEdDone(fid, pid);
+      render(true);
+      if (a === 'px-edit') setTimeout(function () { var x = document.querySelector('[data-key="px-form-' + fid + '"] input:not([type=hidden]):not([type=checkbox]):not([type=radio])'); if (x) { try { x.focus({ preventScroll: true }); x.scrollIntoView({ block: 'center' }); } catch (_) {} } }, 30);
+      return;
+    }
+    var p = place(el.getAttribute('data-pid') || (f && f.getAttribute('data-pid')) || '');
     if (a === 'px-fill' && f) { var i1 = f.elements.acc, i2 = f.elements.sur; if (i1 && el.getAttribute('data-v')) i1.value = el.getAttribute('data-v'); if (i2 && el.getAttribute('data-s')) i2.value = el.getAttribute('data-s'); (i2 || i1).focus(); return; }
     if (!p) return;
     if (a === 'px-check') { pxHtmCheck(p); return; }
+    if (a === 'px-usecab') { hwaPut(p, el.getAttribute('data-v'), el.getAttribute('data-s') || String((p.water || {}).hsur || '')); toast(t('gwd_saved')); render(true); return; }
+    if (a === 'px-rm') { if (!askOk(el, t('px_rm_acc_q'), { yes: t('px_rm'), no: t('cancel') })) return; hwaPut(p, '', ''); pxAccOff(p); toast(t('px_rmd')); render(true); return; }
     if (a === 'px-off') {
       if (!askOk(el, t('px_off_q', { p: placeLabel(p) }), { yes: t('px_off_yes'), no: t('cancel') })) return;
       var c = pxCab(p); if (hwaHas(p)) { hwaPut(p, '', ''); pxAccOff(p); }
@@ -9152,7 +9219,7 @@
     var f = e.target; if (!f || f.getAttribute('data-act') !== 'lb-conn') return; e.preventDefault();
     var bot = f.getAttribute('data-bot'), pl = f.getAttribute('data-pl'), cs = f.elements['lb-consent'], body = { bot: bot, place: pl, consent: !!(cs && (cs.type === 'hidden' ? cs.value === '1' : cs.checked)) };   // 201-а: у шаблоні згода — текстом під кнопкою (прихованим полем)
     ['dist', 'acc', 'name', 'addr', 'phone', 'login', 'pass'].forEach(function (x) { if (f.elements['lb-' + x]) body[x] = f.elements['lb-' + x].value; });
-    lbCall('/lb/connect', body, function (j) { lbSet(bot, pl, j); delete LB.open[lbKey(bot, pl)]; delete LB.draft[lbKey(bot, pl)]; toast(t('lb_t_on')); });
+    lbCall('/lb/connect', body, function (j) { lbSet(bot, pl, j); delete LB.open[lbKey(bot, pl)]; delete LB.draft[lbKey(bot, pl)]; pxEdDone('lb', 'lb:' + pl); toast(t('lb_t_on')); });
   });
   document.addEventListener('click', function (e) {
     var el = e.target.closest && e.target.closest('[data-act^="lb-"]'); if (!el || el.tagName === 'FORM') return;

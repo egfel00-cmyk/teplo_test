@@ -59,8 +59,9 @@ const php = code => execFileSync('php', ['-r', `define('TEPLO',1); foreach (['co
   await p.goto(U + '#pvp-heat-main'); await wait(1500);
   // 200-а: гарячу бере ХТМ — два способи входу карткою кожен (рахунок і прізвище · e-mail і пароль)
   // 201-а: один шаблон pxPage — «Що надсилаємо» (опалення, гаряча) і «Дані для входу»: обидва способи полями одразу
-  ok('178-а/185-я/201-а: екран ХТМ квартири — «Що надсилаємо» з опаленням і гарячою, «Дані для входу» — способи 1 «E-mail і пароль кабінету ХТМ» і 2 «Особовий рахунок і прізвище» полями', /Що надсилаємо/.test(await txt('[data-key=prefs-cab-htm]'))
-    && await p.$('[data-key=px-send-st-heat]') && await p.$('[data-key=px-send-st-hot]') && /Особовий рахунок і прізвище/.test(await txt('[data-key=px-way-acc]')) && /E-mail і пароль кабінету ХТМ/.test(await txt('[data-key=px-way-cab]'))
+  // 202-а: «Вхід на сайт ХТМ» — вибір способу («E-mail і пароль» / «Особовий рахунок і прізвище»), поля під обраним
+  ok('178-а/185-я/202-а: екран ХТМ квартири — «Що надсилаємо» з опаленням і гарячою, «Як ви входите на сайт ХТМ?» — «E-mail і пароль» і «Особовий рахунок і прізвище» на вибір', /Що надсилаємо/.test(await txt('[data-key=prefs-cab-htm]'))
+    && await p.$('[data-key=px-send-st-heat]') && await p.$('[data-key=px-send-st-hot]') && /Особовий рахунок і прізвище/.test(await txt('[data-key=px-r-acc]')) && /E-mail і пароль/.test(await txt('[data-key=px-r-cab]'))
     && await p.$('#px-email-pvp') && await p.$('#px-acc-pvp'), await txt('[data-key=prefs-cab-htm]'));
   await p.goto(U + '#pvp-gas-main'); await wait(1500);
   ok('газ: Газмережі, «Передаєте самі», рахунок Нафтогазу', /Газмереж/.test(await txt('[data-key=cb-self-gas]')) && /123456789/.test(await txt('[data-key=cb-self-gas]')));

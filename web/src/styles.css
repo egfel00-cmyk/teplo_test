@@ -3960,3 +3960,37 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
 :root:root .field label.px-show { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; font-weight: 400; margin: 6px 0 0; }
 .px-field { max-width: 520px; }   /* поле — по довжині того, що вписують (GOV.UK: ширина поля підказує відповідь); блоки шаблону — на всю ширину */
 .vk-bg-was { margin: 0 0 10px; }
+/* ===== 202-а: «Передача постачальнику» — підсумок збереженого, вибір способу, поля лише на вимогу (власник 01.12 11:38–11:44: «каша, пустые поля, хотя подключено; как менять — непонятно») =====
+   Без «панелі в панелі» (166-а): підсумок способу — рядками з лінією зверху, не рамкою; вибір способу — радіо, поля під обраним із лінією зліва (GOV.UK conditional reveal). */
+.px-in { margin: 0; }
+.px-card { padding: 12px 0 14px; border-top: 1px solid var(--c-line); }
+.px-sub + .px-card { border-top: 0; padding-top: 4px; }
+.px-card-h { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin: 0 0 8px; }
+.px-card-t { font-size: var(--fs-m); }
+.px-card-h .px-line { font-weight: 600; }
+.px-dl { display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr); gap: 6px 16px; margin: 0 0 10px; }
+.px-dl > div { display: contents; }
+.px-dl dt { color: var(--c-ink-2); font-size: var(--fs-s); line-height: 24px; margin: 0; }
+.px-dl dd { margin: 0; min-width: 0; overflow-wrap: anywhere; line-height: 24px; font-weight: 500; }
+.px-v { overflow-wrap: anywhere; }
+.px-why { margin: 0 0 10px; font-size: var(--fs-s); font-weight: 500; }
+.px-card-a { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; }
+.px-card-a .btn { margin: 0; }
+.px-card .px-field { margin-bottom: 10px; }
+.px-other { margin: 4px 0 0; padding-top: 12px; border-top: 1px solid var(--c-line); }
+.px-other .linkbtn { font-weight: 600; }
+.px-chk { margin-top: 0; }
+.px-chk .linkbtn { font-weight: 600; white-space: nowrap; }
+.px-pick { border: 0; margin: 0; padding: 0; min-inline-size: 0; }
+.px-q { padding: 0; margin: 0 0 6px; font-weight: 600; font-size: var(--fs-m); }
+.px-r { border-top: 1px solid var(--c-line); }
+.px-q + .px-r { border-top: 0; }
+.px-r-l { display: flex; gap: 12px; align-items: flex-start; padding: 12px 0; cursor: pointer; }
+.px-r-l input { flex: none; width: 22px; height: 22px; margin: 1px 0 0; accent-color: var(--acc-fill); }
+.px-r-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.px-r-b { margin: 0 0 14px 10px; padding: 2px 0 2px 22px; border-left: 3px solid var(--c-line); }
+.px-r-b[hidden] { display: none; }
+.px-ft { display: flex; flex-direction: column; gap: 2px; margin: 0 0 12px; }
+.px-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.px-cancel { font-weight: 600; }
+@media (hover: hover) { .px-r-l:hover b { text-decoration: underline; text-underline-offset: 3px; } }
