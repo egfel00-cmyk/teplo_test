@@ -2022,6 +2022,7 @@
     // 143-я (власник 14.11, скрин): замість «Куди передати» — назва постачальника (кілька — через « · », гаряча: Водоканал · ХТМ); значок лишається
     var orgs = [], om, ore = /class="dest-h"><div class="grow"><b>([^<]+)<\/b>/g; while ((om = ore.exec(m[3]))) if (orgs.indexOf(om[1]) < 0) orgs.push(om[1]);
     var head = orgs.length ? m[2].replace(/<span>[^<]*<\/span>/, '<span>' + orgs.join(' · ') + '</span>') : m[2];
+    if (orgs.length === 1) m[3] = m[3].replace('class="dest-h"><div class="grow"><b>', 'class="dest-h"><div class="grow"><b class="dest-org1">');   // 202-а: назва вже в шапці — усередині не повторюємо
     // 144-а (власник 14.11: «не пойму, где выбрать кастомного провайдера»): унизу — «Платите комусь іншому?» → свій постачальник
     var mpk = { 'where-water': 'water', 'where-heat': 'heat', 'where-elec': 'elec', 'where-gas': 'gas', 'wpay-where': 'waste' }[m[1]]; if (mpk === 'water' && routeName() === 'water-hot') mpk = 'hot';   // 176-я: на сторінці гарячої — свій постачальник гарячої
     if (mpk && !recId) m[3] += myLink(mpk);
@@ -2162,8 +2163,8 @@
     var ld = prvOf('water');
     var hotB = withHtm ? hotDestBox(rec, hot, mark) : '';
     // 176-я: холодна — свій постачальник («Оплата» на сторінці холодної), гаряча — ні: тут лише постачальник гарячої
-    if (myProv('cold')) return hotB ? '<section class="panel where" data-key="where-water"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' + wherePlaceLine() + hotB + '</section>' : '';
-    if (ld && ld.via !== 'hvk') return '<section class="panel where" data-key="where-water"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' + wherePlaceLine() +
+    if (myProv('cold')) return hotB ? '<section class="panel where" data-key="where-water"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' + hotB + '</section>' : '';
+    if (ld && ld.via !== 'hvk') return '<section class="panel where" data-key="where-water"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' +
       (myProv('cold') ? '' : localDest('water', ld, wlocRows(rec, ms), rec ? mark('vk', wsentVk(rec)) : '', rec && wsentVk(rec), lbBox(ld, [rec], rec ? lbItems(rec) : [], dgt(wacc('cold')) ? { acc: dgt(wacc('cold')) } : null))) + hotB + '</section>';
     // Водоканал: холодна (вода + відведення) і гаряча (лише відведення) — одна команда для бота на всі водоміри
     var vkBody = '', vkChans = [[Wt.VK_BOT, t('wd_bot', { b: '@hvk_user_bot' }), 'send', 'bot'], [Wt.VK_CABINET, t('wd_cab_vk'), 'ext', 'cab']];
@@ -2206,8 +2207,8 @@
       vkBody = vg ? vkcPre(vg, kind, ms) : '<p class="small" data-key="vk-need-rec">' + esc(t('vk_need_rec')) + '</p>';
     }
     var h = '<section class="panel where" data-key="where-water"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' +
-      // квартир несколько — за какую передаём (рахунок і цифри — цієї квартири)
-      (places().length > 1 ? '<p class="dest-place" style="--pc:var(--pc-' + placeColor(place()) + ')" data-key="where-place"><b>' + esc(t('wd_for', { p: placeLabel(place()) })) + '</b>' + (placeSub(place()) ? '<span class="small muted"> · ' + esc(placeSub(place())) + '</span>' : '') + '</p>' : '') +
+      // 202-а (власник 01.12: «зачем дублировать адрес ещё раз — он и так есть»): квартира — у шапці сторінки, тут не повторюємо
+      
       '';
     vkBody = vkStatusLine() + vkBody;
     // сайт Водоканалу — равноценная кнопка в ряду каналов, как «Підключити кабінет» у тепла (просьба владельца 06.11): не подключён — «Підключити сайт Водоканалу»;
@@ -2891,7 +2892,7 @@
     if (hcOn()) { hcLoad(); vjLoad(); vksLoad(); }
     // 180-я (власник 23.11, скріни: «как отправить горячую только в ХТМ отдельно от водоканала и в водоканал отдельно от ХТМ… сразу указать, как исправить»):
     // кожному адресату — своя кнопка й своє виправлення в його рядку; спільної кнопки «обом» немає
-    var h = '<section class="panel where" data-key="where-water"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' + wherePlaceLine() +
+    var h = '<section class="panel where" data-key="where-water"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' +
       '<p class="small muted gw-lead" data-key="gw-lead">' + esc(t('gw_lead')) + '</p>' + pstrip('water', { tone: rec && wsentVk(rec) && rec.sent && rec.sent.htm ? 'ok' : '' }, 'in-dest hot') +
       '<ul class="gw-list" data-key="gw-list">' + gwRow(rec, 'htm', 1, !hcOn()) + gwRow(rec, 'vk', 2, !hcOn()) + '</ul>';
     if (!hcOn()) h += '<p class="small gw-in" data-key="gw-guest">' + esc(t('gw_guest')) + ' <a href="#login" data-key="gw-login">' + esc(t('login')) + ' ›</a></p>';
@@ -4741,12 +4742,12 @@
       : '<button class="btn sec" data-act="esent" data-k="' + k + '" data-v="1" data-ids="' + ids + '" data-key="esend-done">' + ico('check', 18) + '<span>' + esc(t('ws_mark')) + '</span></button>') + '</p>' : '';
     // квартира поза Харківщиною: не Харківобленерго / не бот Газмереж, а місцевий постачальник із довідника (як і коли, кабінет, бот, телефони)
     var loc = prvLocal(k);
-    if (loc) return '<section class="panel where" data-key="where-' + k + '"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' + wherePlaceLine() +
+    if (loc) return '<section class="panel where" data-key="where-' + k + '"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' +
       localDest(k, loc, body + acc, have ? '<p class="dest-mark">' + (allSent ? '<button class="linkbtn" data-act="esent" data-k="' + k + '" data-v="0" data-ids="' + ids + '">' + esc(t('ws_unmark')) + '</button>'
         : '<button class="btn sec" data-act="esent" data-k="' + k + '" data-v="1" data-ids="' + ids + '" data-key="esend-done">' + ico('check', 18) + '<span>' + esc(t('ws_mark')) + '</span></button>') + '</p>' : '', allSent,
         lbBox(loc, have || [], lbItemsS(k, ms, have), ms.length === 1 && dgt(ms[0].account) ? { acc: dgt(ms[0].account) } : null)) + '</section>';
     return '<section class="panel where" data-key="where-' + k + '"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' +
-      (places().length > 1 ? '<p class="dest-place" style="--pc:var(--pc-' + placeColor(place()) + ')" data-key="where-place"><b>' + esc(t('wd_for', { p: placeLabel(place()) })) + '</b>' + (placeSub(place()) ? '<span class="small muted"> · ' + esc(placeSub(place())) + '</span>' : '') + '</p>' : '') +
+      
       destBox({ key: k === 'gas' ? 'grm' : 'obl', id: 'esend', per: k, org: tk(k, 'ed_org'), what: '', due: due, dueTone: w.open && w.daysLeft <= 1 ? 'warn' : 'neutral', sent: allSent, body: body + acc, chans: chans, note: have ? sbBox(k, have) : '', more: more, mark: mark }) + '</section>';   // цифри → рахунок → кнопки → «Як це в боті» / відповідь бота
   }
   /** Рядки історії (нові зверху): скільки набігло і почім, на лічильнику, передано. */
@@ -5714,6 +5715,9 @@
     ms.forEach(function (m) { var p = prev[m.id]; var one = Wt.check([m], vals, p ? { date: p.date, vals: p.vals } : null, date); issues[m.id] = one[m.id] || []; });
     var both = Wt.check(ms, vals, (function () { var pv = {}, pd = null; ms.forEach(function (m) { if (prev[m.id]) { pv[m.id] = prev[m.id].vals[m.id]; pd = pd && pd > prev[m.id].date ? pd : prev[m.id].date; } }); return pd ? { date: pd, vals: pv } : null; })(), date);
     ms.forEach(function (m) { (both[m.id] || []).forEach(function (x) { if (x.code === 'hot_gt_cold') issues[m.id].push(x); }); });
+    // 202-а (власник 01.12: «додав гарячий, вписав 65 — у холодному стало 65»): порожній водомір не зупиняє збереження, коли вписано інший — інакше фокус стрибав
+    // на порожнє поле холодної з «Впишіть показання», і людина вписувала туди те саме число. Зберігаємо лише вписані (wnSave і так бере непорожні).
+    if (ms.some(function (m) { return Wt.norm(vals[m.id]) !== null; })) ms.forEach(function (m) { issues[m.id] = issues[m.id].filter(function (x) { return x.code !== 'empty'; }); });
     // меньше прошлого или слишком много — а у такого же водомера другой квартиры как раз подходит: «не та квартира?»
     ms.forEach(function (m) {
       if (!issues[m.id].some(function (x) { return x.code === 'less' || x.code === 'jump'; })) return;
@@ -6586,7 +6590,7 @@
   function heatWhere() {
     // тепло квартири постачає не ХТМ (інша громада) — контакти її постачальника з довідника
     var ld = prvOf('heat');
-    if (ld && ld.via !== 'htm') return '<section class="panel where" data-key="where-heat"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' + wherePlaceLine() + localDest('heat', ld, '', '', false) + '</section>';
+    if (ld && ld.via !== 'htm') return '<section class="panel where" data-key="where-heat"><h2>' + ico('wallet', 18, 'bt-ico') + '<span>' + esc(t('wd_title')) + '</span></h2>' + localDest('heat', ld, '', '', false) + '</section>';
     var ready = RD().filter(function (r) { return r.status === 'checked'; }).slice(-1)[0], w = R.windowState(today());
     var due = w.state === 'closed_before' ? t('wd_heat_from', { d: fmtDate(dayOfMonth(today(), 5)) }) : w.state === 'closed_after' ? t('wd_heat_from', { d: fmtDate(nextMonthDay(today(), 5)) }) : t('wd_due', { d: fmtDate(dayOfMonth(today(), 25)) });
     if (hcOn()) hcLoad();

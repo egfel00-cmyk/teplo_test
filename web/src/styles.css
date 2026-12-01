@@ -3994,3 +3994,5 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
 .px-act { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
 .px-cancel { font-weight: 600; }
 @media (hover: hover) { .px-r-l:hover b { text-decoration: underline; text-underline-offset: 3px; } }
+.wacc .dest-org1 { display: none; }
+.wacc .dest-h:has(> .grow > .dest-org1:only-child):not(:has(.pill)) { display: none; }
