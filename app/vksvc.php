@@ -13,8 +13,11 @@ if (!defined('TEPLO')) { http_response_code(404); exit; }
 
 final class VkSvc {
   const PROV = 'vk';
-  /** «Сайт не відповідає» — сколько раз ещё пробуем (через 15 минут), прежде чем сказать «не надіслали». */
-  const DOWN_TRIES = 3;
+  /** «Сайт не відповідає» — коли пробуємо ще (секунди після кожної невдачі), прежде чем сказать «не надіслали». 200-я (01.12.2026: перше число — сайт
+   *  Водоканалу з 08:27 лежав для всіх, 502): було 3 спроби за 30 хв — людина отримувала «⚠️ не надіслали», поки сайт ще не ожив. Тепер ~7,5 год,
+   *  а після другої невдачі — одне повідомлення «чекаємо сайт» (WAIT_AT). */
+  const DOWN_WAIT = [900, 900, 1800, 1800, 3600, 3600, 7200, 7200], WAIT_AT = 2;
+  const DOWN_TRIES = 9;
   public static function autoDelay(): int { return max(60, (int)Cfg::get('vk_auto_delay', 600)); }
   private static string $lang = 'uk';
   private static function lang(array $in): void { self::$lang = ($in['lang'] ?? '') === 'ru' ? 'ru' : 'uk'; VkCab::lang(self::$lang); }
@@ -126,14 +129,19 @@ final class VkSvc {
     $part = false;   // 181-я: прийняв не все — «⚠️ прийняв не все» уже написав VkCab::deliver
     if ($fam === '') { self::finish((int)$j['id'], 'failed', ['why' => 'lost', 'human' => self::h('lost')]); }
     else try {
-      $r = VkCab::deliver($uid, (string)$j['acc'], $fam, (array)$p['items'], null, !empty($p['auto']) ? 'autosend' : 'bgsend', true);
+      VkCab::slow(PHP_SAPI === 'cli');   // 200-я: у cron — довші тайм-аути (сайт відповідав 16–24 с); «Надіслати зараз» з застосунку — звичайні
+      try { $r = VkCab::deliver($uid, (string)$j['acc'], $fam, (array)$p['items'], null, !empty($p['auto']) ? 'autosend' : 'bgsend', true); } finally { VkCab::slow(false); }
       $part = $r['result'] === 'part';
       self::finish((int)$j['id'], ['ok' => 'ok', 'err' => 'rejected', 'part' => 'rejected'][$r['result']] ?? 'unknown', ['text' => $r['text'], 'keys' => $r['keys']] + (!empty($r['skipped']) && is_array($r['skipped']) ? ['skipped' => array_slice($r['skipped'], 0, 6)] : []));
     } catch (Throwable $e) {
       $why = $e instanceof HttpError ? preg_replace('/^(cab|vk)_/', '', $e->err) : 'down';
-      if ($why === 'down' && (int)$j['tries'] + 1 < self::DOWN_TRIES) {   // сайт не ответил — ещё раз через 15 минут, без сообщений
-        Db::q("UPDATE cab_jobs SET status = 'queued', tries = tries + 1, next_at = ?, updated_at = ? WHERE id = ?", [time() + 900, Http::iso(), $j['id']]);
-        return self::pubJob(Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$j['id']]));
+      $t = (int)$j['tries'];
+      if ($why === 'down' && $t + 1 < self::DOWN_TRIES) {   // сайт не ответил — ещё раз позже (DOWN_WAIT); после второй невдачі — одне «⏳ чекаємо сайт»
+        $next = time() + self::DOWN_WAIT[min($t, count(self::DOWN_WAIT) - 1)];
+        Db::q("UPDATE cab_jobs SET status = 'queued', tries = tries + 1, next_at = ?, updated_at = ? WHERE id = ?", [$next, Http::iso(), $j['id']]);
+        $job = self::pubJob(Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$j['id']]));
+        if ($t + 1 === self::WAIT_AT) self::notify($uid, $job + ['wait' => self::lastTry(time(), $t + 1)]);
+        return $job;
       }
       // 180-я: «який лічильник який» — лічильники сайту в підсумок: застосунок дає вибрати прямо в рядку Водоканалу (без бота й «Перевірити»)
       $ms = $e instanceof HttpError && in_array($why, ['mismatch', 'which'], true) ? array_slice((array)($e->extra['meters'] ?? []), 0, 8) : [];
@@ -145,6 +153,8 @@ final class VkSvc {
     if ($job['status'] !== 'ok' && !$part) self::notify($uid, $job);   // «✅ прийняв» / «⚠️ не все» уже написал VkCab::deliver
     return $job;
   }
+  /** Коли остання спроба, якщо сайт так і не оживе: зараз + решта DOWN_WAIT після спроби $done. */
+  public static function lastTry(int $now, int $done): int { $s = $now; for ($i = $done; $i < self::DOWN_TRIES - 1; $i++) $s += self::DOWN_WAIT[min($i, count(self::DOWN_WAIT) - 1)]; return $s; }
   /** cron: срок очереди вышел — отправляем (не больше 3 за минуту: каждое — свой вход на сайт). */
   public static function cron(?int $now = null): array {
     $out = [];
@@ -161,6 +171,12 @@ final class VkSvc {
     $tail = $job['text'] !== '' ? "\n\n" . ($ru ? 'Ответ сайта: ' : 'Відповідь сайту: ') . '«' . mb_substr($job['text'], 0, 300) . '»' : '';
     switch ($job['status']) {
       case 'queued':
+        if (!empty($job['wait'])) {
+          $till = (new DateTimeImmutable('@' . (int)$job['wait']))->setTimezone(new DateTimeZone('Europe/Kyiv'))->format('H:i');
+          $txt = ($ru ? "⏳ Сайт Водоканала сейчас не отвечает (у них перегрузка или ремонт) — показания воды (счёт $acc) ещё не отправлены:\n" : "⏳ Сайт Водоканалу зараз не відповідає (у них перевантаження чи ремонт) — показання води (рахунок $acc) ще не надіслані:\n") . $lines
+            . ($ru ? "\n\nПробуем сами ещё несколько раз, до $till, и напишем результат. Делать ничего не нужно." : "\n\nПробуємо самі ще кілька разів, до $till, і напишемо результат. Робити нічого не треба.");
+          break;
+        }
         $hm = (new DateTimeImmutable('@' . (int)$job['nextAt']))->setTimezone(new DateTimeZone('Europe/Kyiv'))->format('H:i');
         $txt = ($ru ? "📝 Распознали показания воды (счёт $acc) — все проверки пройдены:\n" : "📝 Розпізнали показання води (рахунок $acc) — усі перевірки пройдено:\n") . $lines .
           ($ru ? "\n\nОтправим на сайт Водоканала в $hm. Что-то не так — нажмите «Отменить» в «передай» до этого времени." : "\n\nНадішлемо на сайт Водоканалу о $hm. Щось не так — натисніть «Скасувати» в «передай» до цього часу."); break;
@@ -300,7 +316,7 @@ final class VkBills {
     $r = []; $guess = null;
     try {
       RateLimit::hit('vk_cab_all', 'all');
-      $r = VkCab::fetchBill($uid, $t['acc'], $t['fam'], $t['place'], 'autobill');
+      $r = VkCab::fetchBill($uid, $t['acc'], $t['fam'], $t['place'], 'autobill', $now);
       $doc = $r['doc'] ?? null; $dym = (string)($r['ym'] ?? ($doc['ym'] ?? '')); $guess = $r['guess'] ?? null;
       if (!empty($r['none'])) $res = 'nobill';
       elseif (!$doc || $dym === '') $res = 'nobill';

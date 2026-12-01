@@ -57,8 +57,11 @@ $j = VkSvc::pubJob(Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$r->body['job
 $DOWN = true; $SENT = [];
 $r = $b->req('POST', '/api/vk/queue', $ACC + ['rid' => 'w4', 'items' => [['value' => '480', 'kind' => 'cold', 'name' => 'Холодна']]]); $id4 = $r->body['job']['id'];
 VkSvc::cron(); $j = Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$id4]); ok('сайт молчит → снова в очереди через 15 мин, без сообщений', $j['status'] === 'queued' && (int)$j['tries'] === 1 && (int)$j['next_at'] > time() + 800 && $SENT === [], $j);
-VkSvc::cron(time() + 1000); VkSvc::cron(time() + 2000); $j = VkSvc::pubJob(Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$id4]));
-ok('…3 раза подряд → failed down и ⚠️', $j['status'] === 'failed' && $j['why'] === 'down' && str_starts_with($SENT[0]['text'] ?? '', '⚠️'), [$j, $SENT]);
+VkSvc::cron(time() + 1000); $j = Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$id4]);
+ok('200-я: вдруге — ще в черзі, одне «⏳ чекаємо сайт» з часом останньої спроби', $j['status'] === 'queued' && (int)$j['tries'] === 2 && count($SENT) === 1 && str_starts_with($SENT[0]['text'] ?? '', '⏳ Сайт Водоканалу зараз не відповідає') && preg_match('/до \d\d:\d\d/u', $SENT[0]['text']), [$j, $SENT]);
+for ($k = 0, $tt = time() + 1000; $k < 12 && Db::one('SELECT status FROM cab_jobs WHERE id = ?', [$id4])['status'] === 'queued'; $k++) { $tt = max($tt, (int)Db::one('SELECT next_at FROM cab_jobs WHERE id = ?', [$id4])['next_at']) + 1; VkSvc::cron($tt); }
+$j = VkSvc::pubJob(Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$id4]));
+ok('…9 спроб (~7,5 год) → failed down і ⚠️; «⏳» — лише раз', $j['status'] === 'failed' && $j['why'] === 'down' && count($SENT) === 2 && str_starts_with($SENT[1]['text'] ?? '', '⚠️') && (int)Db::one('SELECT tries FROM cab_jobs WHERE id = ?', [$id4])['tries'] === 8 && VkSvc::lastTry(0, 2) > 6 * 3600, [$j, $SENT]);
 $DOWN = false;
 // автоподача: без согласия — нет; с согласием — очередь на 10 мин, 📝, отмена, «зараз»
 $r = $b->req('POST', '/api/vk/queue', $ACC + ['rid' => 'a1', 'auto' => true, 'items' => [['value' => '490', 'kind' => 'cold', 'name' => 'Холодна']]]); ok('автоподача без согласия — 409', $r->status === 409 && $r->body['error'] === 'vk_auto_off', $r->body);
@@ -139,4 +142,16 @@ $pk = VkCab::pick([0 => ['kind' => 'cold', 'room' => null, 'value' => '460'], 1 
 ok('pick: близькі — не вгадуємо', $pk === [], $pk);
 ok('room: «Хкух», «Гс/у», «Ванна», «Туалет», без кімнати', VkCab::room('Холодна вода (№ Хкух 847046) дата') === 'kitchen' && VkCab::room('Гаряча вода (№ Гс/у 79109406)') === 'bath'
   && VkCab::room('Холодна · Ванна') === 'bath' && VkCab::room('Туалет') === 'wc' && VkCab::room('Холодна вода (№ 0123456)') === null);
+// 200-я (живий 01.12, рахунок людини): після надсилання — блоки «… ПРИЙНЯТІ» без поля, число перед підписом, гаряча в червоній рамці (повірка цього місяця) —
+// було «не прийняв» (рамку взяли за помилку), людина надіслала вдруге й отримала «уже передані: … ?»
+$VKM['_taken'] = []; $VKM['_prev'] = []; $n0 = $vkSent(); Db::q('DELETE FROM rate_limits');
+$ck = VkCab::check($uid, ['acc' => '905620', 'fam' => 'Шевченко']);
+$keys = array_column($ck['meters'], 'key', 'kind'); $sns = array_column($ck['meters'], 'serial', 'kind');
+$dr = VkCab::send($uid, ['acc' => '905620', 'fam' => 'Шевченко', 'items' => [['key' => $keys['hot'] ?? '', 'value' => '13.1', 'name' => 'Гаряча'], ['key' => $keys['cold'] ?? '', 'value' => '41', 'name' => 'Холодна']]]);
+ok('200-я: прийняті блоками в червоній рамці → ok «прийняті», не «не прийняв»', $dr['ok'] === true && $dr['result'] === 'ok' && $vkSent() === $n0 + 1 && str_contains($dr['text'], 'прийняті') && !str_contains($dr['text'], 'повірки'), [$dr, $ck['meters']]);
+$dn = VkCab::done((function () { $x = new DOMDocument(); @$x->loadHTML('<?xml encoding="UTF-8">' . vkm_dec(['5227960' => 13.1, '5227962' => 41])); return new DOMXPath($x); })());
+ok('200-я: done — число перед підписом, місяць «грудень», прийнято', count($dn) === 2 && abs((float)$dn[0]['value'] - 13.1) < 1e-6 && $dn[0]['period'] === '2026-12' && $dn[0]['accepted'] && abs((float)$dn[1]['value'] - 41) < 1e-6, $dn);
+Db::q('DELETE FROM rate_limits');
+$dr2 = VkCab::send($uid, ['acc' => '905620', 'fam' => 'Шевченко', 'items' => [['key' => $keys['hot'] ?? '', 'value' => '13.1', 'serial' => $sns['hot'] ?? '', 'name' => 'Гаряча'], ['key' => $keys['cold'] ?? '', 'value' => '41', 'serial' => $sns['cold'] ?? '', 'name' => 'Холодна']]]);
+ok('200-я: вдруге ті самі цифри → ok «уже прийняті», не 409', $dr2['result'] === 'ok' && $vkSent() === $n0 + 1, $dr2);
 echo "\nИтог: $pass OK, $fail FAIL\n"; exit($fail ? 1 : 0);

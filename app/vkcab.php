@@ -63,6 +63,10 @@ final class VkCab {
 
   // ---------- HTTP: свой cookie-jar, редиректы только внутри сайта Водоканала ----------
   private static array $jar = []; private static array $steps = []; private static float $t0 = 0;
+  /** 200-я (01.12.2026: перше число — сайт відповідав 16–24 с, потім 502 і в браузері власника): у фоні (cron, CLI без ліміту 30 с) чекаємо довше.
+   *  [на запит, на весь вхід] у секундах; кнопка людини — 10 / 28 (запит до нашого сервера живе 30 с). */
+  private static array $budget = [10, 28];
+  public static function slow(bool $on): void { self::$budget = $on ? [30, 120] : [10, 28]; }
   public static function abs(string $u, string $from): string {
     if (preg_match('~^https?://~i', $u)) return $u;
     $p = parse_url($from); $root = ($p['scheme'] ?? 'https') . '://' . ($p['host'] ?? '') . (isset($p['port']) ? ':' . $p['port'] : '');
@@ -78,14 +82,14 @@ final class VkCab {
     $cookie = implode('; ', array_map(fn($k, $v) => $k . '=' . $v, array_keys(self::$jar), self::$jar));
     if (self::$http) $r = (self::$http)($method, $url, $body, $cookie) + ['cookies' => [], 'location' => null, 'err' => null];
     else {
-      $left = 28 - (microtime(true) - self::$t0); if ($left < 3) return ['code' => 0, 'body' => '', 'cookies' => [], 'location' => null, 'err' => 'time budget'];
+      $left = self::$budget[1] - (microtime(true) - self::$t0); if ($left < 3) return ['code' => 0, 'body' => '', 'cookies' => [], 'location' => null, 'err' => 'time budget'];
       $hdr = ['cookies' => [], 'location' => null];
       $ch = curl_init($url);
       $ua = 'Mozilla/5.0 (compatible; Lichylnyky/1.0; +' . Cfg::appUrl() . ')';   // честно: кто мы
       $h = ['Accept: text/html,application/xhtml+xml', 'Accept-Language: uk-UA,uk;q=0.9'];
       if ($cookie !== '') $h[] = 'Cookie: ' . $cookie;
       if ($body !== null) $h[] = 'Content-Type: application/x-www-form-urlencoded';
-      curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => (int)min(10, $left - 1), CURLOPT_CONNECTTIMEOUT => 5,
+      curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => (int)min(self::$budget[0], $left - 1), CURLOPT_CONNECTTIMEOUT => self::$budget[0] > 10 ? 10 : 5,
         CURLOPT_USERAGENT => $ua, CURLOPT_HTTPHEADER => $h, CURLOPT_ENCODING => '', CURLOPT_MAXFILESIZE => 3 * 1024 * 1024,
         CURLOPT_HEADERFUNCTION => function ($c, $line) use (&$hdr) {
           if (preg_match('/^set-cookie:\s*(.+)$/i', trim($line), $m)) $hdr['cookies'][] = $m[1];
@@ -150,10 +154,14 @@ final class VkCab {
       if (preg_match('/alert-success|flash-success/', $c)) $out['ok'][] = $t; elseif (!preg_match('/alert-danger|alert-error/', $c)) $out['info'][] = $t;
     }
     // 181-я: загальні банери сайту — не відповідь на наші показання («Показання чотирьохтарифного лічильника можна передати в кабінеті теплових мереж» — alert-success на кожній сторінці)
-    foreach ($out as &$l) $l = array_values(array_unique(array_filter(array_map(fn($t) => mb_substr($t, 0, 300), $l), fn($t) => !preg_match(self::NOISE_RE, $t))));
+    // 200-я (живий 01.12): блок лічильника («Гаряча вода (№ …) · дата наступної повірки · 1.234 Передані показання за грудень … ПРИЙНЯТІ») у червоній
+    // рамці (повірка цього місяця) — не помилка й не відповідь: прийнято чи ні — рахуємо по кожному лічильнику (done/meters), не за кольором рамки
+    foreach ($out as &$l) $l = array_values(array_unique(array_filter(array_map(fn($t) => mb_substr($t, 0, 300), $l), fn($t) => !preg_match(self::NOISE_RE, $t) && !self::isBlock($t))));
     return $out;
   }
   const NOISE_RE = '/чотирьохтариф|четырехтариф|четырёхтариф|кабінет\S*\s+теплов|кабинет\S*\s+теплов/iu';
+  /** Текст — блок лічильника (назва з номером, повірка, передані показання), а не повідомлення сайту. */
+  public static function isBlock(string $t): bool { return (bool)preg_match(self::TITLE_RE, $t) && (bool)preg_match('/Передан\p{L}*\s+показ|повір\p{L}*|Вкажіть\s+нов/iu', $t); }
   /** Поля формы так, как их отправил бы браузер: [[name, value], …] + сами элементы для подмены. */
   private static function fields(DOMXPath $x, DOMElement $form): array {
     $out = []; $els = iterator_to_array($x->query('.//input|.//select|.//textarea', $form)); $fid = $form->getAttribute('id');
@@ -276,10 +284,12 @@ final class VkCab {
       $seen[$m[2]] = 1;
       $blk = null; $cur = $t;
       for ($i = 0; $i < 8 && $cur->parentNode instanceof DOMElement; $i++) { $cur = $cur->parentNode; if (preg_match_all(self::TITLE_RE, self::sp($cur->textContent)) === 1) $blk = $cur; else break; }
-      $bt = self::sp(($blk ?? $t)->textContent);
+      $bt = self::sp(self::text($blk ?? $t));   // 200-я: з пробілами між елементами («р.</span><b>1.234</b><label>Передані» — інакше «р.1.234Передані»)
       $val = null;
       foreach ($x->query(".//input[not(@type='hidden')]", $blk ?? $t) as $in) { $v = str_replace(',', '.', trim($in->getAttribute('value'))); if (preg_match('/^\d+(?:\.\d+)?$/', $v)) { $val = $v; break; } }
       if ($val === null && preg_match('/(?:передан|показан)\p{L}*[^:]{0,60}:\s*(\d+(?:[.,]\d+)?)/iu', $bt, $mv)) $val = str_replace(',', '.', $mv[1]);
+      // 200-я (живий 01.12, після надсилання): «… р. 1.234 Передані показання за грудень 2026 , м³: ПОКАЗАННЯ … ПРИЙНЯТІ» — число ПЕРЕД підписом
+      if ($val === null && preg_match('/(?<![\d.,])(\d+(?:[.,]\d+)?)\s*(?:·\s*)?Передан\p{L}*\s+показ/iu', $bt, $mv)) $val = str_replace(',', '.', $mv[1]);
       $period = preg_match('/за\s+(\p{L}+)\s+(\d{4})/iu', $bt, $mp) ? self::month($mp[1], $mp[2]) : null;
       $verify = null;
       if (preg_match('/повір\p{L}*\s*[-–—:]?\s*(\d{1,2})\s+(\p{L}+)\s+(\d{4})/iu', $bt, $mvr)) { $mm = self::month($mvr[2], $mvr[3]); $verify = $mm ? $mm . '-' . str_pad($mvr[1], 2, '0', STR_PAD_LEFT) : null; }
@@ -363,7 +373,7 @@ final class VkCab {
     return self::fetchBill($uid, $acc, $fam, (string)($in['place'] ?? 'main'), 'bill');
   }
   /** Квитанция с сайта: общая часть кнопки (op bill) и фона без человека (op autobill, VkBills::cron). → {doc, ym, guess} | {same, doc} | {none} */
-  public static function fetchBill(int $uid, string $acc, string $fam, string $place, string $op): array {
+  public static function fetchBill(int $uid, string $acc, string $fam, string $place, string $op, ?int $now = null): array {
     $c = self::open($acc, $fam, $op); $x = $c['x']; $from = (string)$c['page']['url']; $src = null;
     foreach ($x->query('//iframe[@src]|//embed[@src]|//object[@data]|//a[@href]') as $e) {
       $s = (string)($e->getAttribute('src') ?: $e->getAttribute('data') ?: $e->getAttribute('href'));
@@ -377,7 +387,7 @@ final class VkCab {
     $txt = self::sp((string)($x->query('//body')->item(0)?->textContent ?? ''));
     $ym = preg_match('/(?:квитанц\w*|рахунок\s+за|сч[её]т\s+за)\D{0,40}?(січ\w*|лют\w*|берез\w*|квіт\w*|трав\w*|черв\w*|лип\w*|серп\w*|верес\w*|жовт\w*|листоп\w*|груд\w*)\s+(20\d\d)/iu', $txt, $m) ? self::month($m[1], $m[2]) : null;
     $guess = $ym === null;
-    if ($guess) { $k = new DateTimeImmutable('now', new DateTimeZone('Europe/Kyiv')); $ym = $k->modify('first day of last month')->format('Y-m'); }
+    if ($guess) { $k = (new DateTimeImmutable('@' . ($now ?? time())))->setTimezone(new DateTimeZone('Europe/Kyiv')); $ym = $k->modify('first day of last month')->format('Y-m'); }   // 200-я: час cron, не «зараз» (тести не від дати)
     $mn = ['січень', 'лютий', 'березень', 'квітень', 'травень', 'червень', 'липень', 'серпень', 'вересень', 'жовтень', 'листопад', 'грудень'][(int)substr($ym, 5, 2) - 1];
     $doc = Docs::put($uid, (string)$r['body'], 'application/pdf', 'pdf', $place, 'bill', 'Квитанція Водоканалу, ' . $mn . ' ' . substr($ym, 0, 4), ['src' => 'vk', 'ym' => $ym, 'sha' => $sha]);
     self::diag(['result' => 'bill', 'where' => 'bill', 'guess' => $guess, 'user' => $uid]);
@@ -487,12 +497,18 @@ final class VkCab {
     $dn = self::done($x); $same = $dn && !array_filter($items0, fn($it) => !self::doneFor($it, $dn) || abs((float)self::doneFor($it, $dn)['value'] - (float)$it['value']) > 0.0005 || !self::doneFor($it, $dn)['accepted']);
     // 181-я (живий сайт 23.11): після надсилання прийняті — блоками «… ПРИЙНЯТІ» без поля; лічильник, у якого поле лишилось, сайт НЕ прийняв, навіть якщо
     // десь зелений банер (так «Гаряча · Ванна — 0» пішла в «прийняв»). Сторінка з прийнятими блоками — рахуємо по кожному нашому
-    $left = [];
-    if ($f2 && array_filter($dn, fn($b) => $b['accepted'])) {
-      $still = []; foreach (self::meters($x, self::fields($x, $f2)) as $m) $still[$m['key']] = $m;
-      foreach ($items as $i => $it) if (isset($still[$map[$i]])) $left[$i] = $still[$map[$i]];
+    $left = []; $still = [];
+    if ($f2) foreach (self::meters($x, self::fields($x, $f2)) as $m) $still[$m['key']] = $m;
+    if ($f2 && array_filter($dn, fn($b) => $b['accepted'])) foreach ($items as $i => $it) if (isset($still[$map[$i]])) $left[$i] = $still[$map[$i]];
+    // 200-я (живий 01.12): до надсилання в лічильника було поле, після — блок «… ПРИЙНЯТІ» з його номером і без поля: сайт прийняв саме наше
+    $took = [];
+    foreach ($items as $i => $it) {
+      $sm = $byKey[$map[$i]]; if (isset($still[$map[$i]])) continue;
+      $b = self::doneFor(['serial' => $sm['serial'] ?: $it['serial'], 'kind' => $sm['kind'] ?: $it['kind'], 'key' => $map[$i]], $dn);
+      if ($b && $b['accepted'] && ($b['value'] === null || abs((float)$b['value'] - (float)$it['value']) <= 0.0005)) $took[$i] = $b;
     }
-    if ($left && count($left) === count($items)) $result = 'err';
+    if ($items && count($took) === count($items)) { $result = 'ok'; $same = true; }
+    elseif ($left && count($left) === count($items)) $result = 'err';
     elseif ($left) $result = 'part';
     elseif ($same) $result = 'ok';
     elseif ($fieldErr || ($msgs['err'] && !$msgs['ok'])) $result = 'err';
@@ -519,6 +535,8 @@ final class VkCab {
   /** Блок «прийняті» для нашего показания: по номеру лічильника, иначе по виду (если такой один). */
   public static function doneFor(array $it, array $done): ?array {
     $d = fn($s) => ltrim(preg_replace('/\D/', '', (string)$s), '0'); $sd = $d($it['serial'] ?? '');
+    // 200-я: спершу точний номер («1234567» не має забрати блок «12345678»), далі — входження (номер із кімнатою, нулі попереду)
+    if ($sd !== '') foreach ($done as $b) if ($d($b['serial']) === $sd) return $b;
     if ($sd !== '') foreach ($done as $b) if ($d($b['serial']) !== '' && (str_contains($d($b['serial']), $sd) || str_contains($sd, $d($b['serial'])))) return $b;
     $k = $it['kind'] ?? null; if (!$k && is_string($it['key'] ?? null)) foreach ($done as $b) if ($d($b['serial']) !== '' && str_contains($d($it['key']), $d($b['serial']))) return $b;
     $same = array_values(array_filter($done, fn($b) => $k && $b['kind'] === $k)); return count($same) === 1 ? $same[0] : (count($done) === 1 ? $done[0] : null);

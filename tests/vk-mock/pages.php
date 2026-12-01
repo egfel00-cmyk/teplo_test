@@ -75,6 +75,23 @@ function vkm_rooms(array $ms, ?string $flash = null, array $taken = []): string 
     . '<form id="send-counters-form" action="/counters2" method="post"><input type="hidden" name="_csrf-frontend" value="' . VKM_TOKEN . '">' . $b
     . '<input type="hidden" name="DynamicModel[acc]" value="' . VKM_ACC_ROOMS . '"><button type="submit" class="btn btn-success">Передати показання</button></form></div></div></body></html>';
 }
+/** 200-я: як живий сайт 01.12.2026 (рахунок людини, /admin → vkcab): після надсилання — блоки «… ПРИЙНЯТІ» без поля, число ПЕРЕД підписом
+ *  («р. 1.234 Передані показання за грудень 2026 , м³:»), блок гарячої — у червоній рамці `alert alert-danger` (повірка цього місяця). Рахунок VKM_ACC_DEC. */
+const VKM_ACC_DEC = '905620';
+function vkm_dec(array $taken): string {
+  $ms = [['id' => '5227960', 'svc' => 'Гаряча вода', 'n' => '1234567', 'ver' => '9 грудня 2026 р.', 'cls' => 'alert alert-danger', 'prev' => 12.5],
+    ['id' => '5227962', 'svc' => 'Холодна вода', 'n' => '12345678', 'ver' => '3 листопада 2027 р.', 'cls' => 'alert alert-info', 'prev' => 40.25]];
+  $b = '';
+  foreach ($ms as $m) {
+    $b .= '<div class="panel panel-info"><div class="panel-body ' . $m['cls'] . '"><h4>' . $m['svc'] . ' (№ ' . $m['n'] . ')</h4><p>дата наступної повірки - ' . $m['ver'] . '</p>';
+    if (isset($taken[$m['id']])) $b .= '<div><span>' . number_format((float)$taken[$m['id']], 3, '.', '') . '</span><label>Передані показання за грудень 2026 , м<sup>3</sup>:</label></div><div><b>ПОКАЗАННЯ ЛІЧИЛЬНИКІВ ЗА ПОТОЧНИЙ ПЕРІОД ПРИЙНЯТІ</b></div><div>НЕ ПОТРЕБУЮТЬ ДОДАТКОВОЇ ПЕРЕДАЧІ ІНШИМИ СПОСОБАМИ</div></div></div>';
+    else $b .= '<input type="hidden" name="DynamicModel[kommun]" value="1"><input type="hidden" name="DynamicModel[calcno_' . $m['id'] . ']" value="' . $m['id'] . '"><input type="hidden" name="DynamicModel[dataIndication_' . $m['id'] . ']" value="2026-12-01">'
+      . '<div><span>' . number_format($m['prev'], 3, '.', '') . '</span><label>Передані показання за листопад 2026 , м<sup>3</sup>:</label></div>'
+      . '<div class="form-group"><label>Вкажіть нові показання за грудень 2026, м<sup>3</sup> * :</label><input type="text" class="form-control" name="DynamicModel[newIndication_' . $m['id'] . ']" value=""></div></div></div>';
+  }
+  return vkm_head('Передача показань') . '<h3>Система прийому показань приладів обліку</h3><form id="send-counters-form" action="/counters2" method="post"><input type="hidden" name="_csrf-frontend" value="' . VKM_TOKEN . '">' . $b
+    . '<input type="hidden" name="DynamicModel[acc]" value="' . VKM_ACC_DEC . '"><button type="submit" class="btn btn-success">Передати показання</button></form></div></div></body></html>';
+}
 /** Один запрос к «кабинету». $s — сессия (cookie PHPSESSID): acc, sent. → [code, body, headers[]] */
 function vkm_handle(string $method, string $path, array $post, array &$s): array {
   $ok = ($post['_csrf-frontend'] ?? '') === VKM_TOKEN;
@@ -84,6 +101,7 @@ function vkm_handle(string $method, string $path, array $post, array &$s): array
     $acc = (string)($post['NoLoginForm']['acc'] ?? ''); $fam = mb_strtolower((string)($post['NoLoginForm']['fam'] ?? ''));
     // как живой сайт (проба с сервера 04.11.2026): страница без форм с объяснением; рахунок с «7777» — старый вариант (снова форма входа с ошибкой)
     if ($acc === VKM_ACC_DONE && $fam === VKM_FAM) return [200, vkm_done(), []];
+    if ($acc === VKM_ACC_DEC && $fam === VKM_FAM) { $s['acc'] = $acc; return [200, vkm_dec($s['taken'] ?? []), []]; }
     if ($acc === VKM_ACC_ROOMS && $fam === VKM_FAM) { $s['acc'] = $acc; return [200, vkm_rooms(vkm_rooms_meters($s), null, $s['taken'] ?? []), []]; }   // как живой сайт: страница сразу в ответ на POST
     if (str_contains($acc, '7777')) return [200, vkm_login('Особовий рахунок не знайдено або прізвище не співпадає.', $acc, (string)($post['NoLoginForm']['fam'] ?? '')), []];
     if ($acc !== VKM_ACC || $fam !== VKM_FAM) return [200, vkm_head('Передача показань') . '<div class="alert alert-danger">Не коректні дані: особовий рахунок або Прізвище абонента , або на особовому рахунку не значаться лічильники. Можливо необхідно вказати прізвище українською мовою</div><p><a href="/login">Назад</a></p></div></div></body></html>', []];
@@ -104,6 +122,12 @@ function vkm_handle(string $method, string $path, array $post, array &$s): array
     $s['dates'] = (array)($post['DynamicModel']['dataIndication'] ?? []); $s['flash'] = 'Ваші показання прийнято. Дякуємо!';
     $s['sent'] = ($s['sent'] ?? 0) + 1;
     return [302, '', ['Location: /send-indications']];
+  }
+  if ($path === '/counters2' && $method === 'POST' && ($s['acc'] ?? '') === VKM_ACC_DEC) {
+    if (!$ok) return [400, 'bad', []];
+    foreach ((array)($post['DynamicModel'] ?? []) as $k => $v) if (preg_match('/^newIndication_(\d+)$/', (string)$k, $m) && trim((string)$v) !== '') $s['taken'][$m[1]] = (float)$v;
+    $s['sent'] = ($s['sent'] ?? 0) + 1;
+    return [200, vkm_dec($s['taken'] ?? []), []];
   }
   if ($path === '/counters2' && $method === 'POST') {
     if (!$ok || ($s['acc'] ?? '') !== VKM_ACC_ROOMS) return [400, 'bad', []];
