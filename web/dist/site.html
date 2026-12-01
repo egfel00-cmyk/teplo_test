@@ -11471,7 +11471,7 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
    */
   function open(o) {
     var doc = document, t = o.t, max = o.max || 8, kind = o.kind || 'heat';
-    var st = { shots: [], keys: {}, hist: [], seen: null, seenAt: 0, ocr: null, eng: 0, pct: 0, busy: false, closed: false, prev: null,
+    var st = { shots: [], keys: {}, hist: [], hc: {}, kf: 0, g0: 0, gt: 0, seen: null, seenAt: 0, ocr: null, eng: 0, pct: 0, busy: false, closed: false, prev: null,
       code: '', pend: '', pendN: 0, frames: 0, auto: 0, t0: Date.now(), torch: false, torchOn: false, msg: '', msgUntil: 0, stream: null, track: null, err: '', rms: 0, rmax: 0 };
     var prevFocus = doc.activeElement, ov = doc.createElement('div');
     ov.className = 'cam'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', t('cam_btn'));
@@ -11574,7 +11574,8 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
           st.ocr = { at: Date.now(), lines: ((res && res.lines) || []).length, digitH: digitH(res), found: !!(p && (p.key || p.other)) };
           if (p && (p.key || p.other)) { st.seen = p; st.seenAt = Date.now(); }
           var h = p && p.key ? hold(p) : '';
-          if (h && !st.keys[h] && agree(st.hist, h)) add(blob, p, true);
+          if (h) { st.kf++; st.hc[h] = (st.hc[h] || 0) + 1; if (!st.g0) st.g0 = Date.now(); }
+          if (h && !st.keys[h] && agree(st.hist, h)) { add(blob, p, true); if (!st.gt) st.gt = Date.now() - st.g0; }
           st.hist.push(h); if (st.hist.length > 3) st.hist.shift();
           show();
         });
@@ -11601,6 +11602,8 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
       html.style.overflow = ovf;
       if (o.track) o.track('cam', { k: kind, n: st.shots.length, auto: st.auto, fr: st.frames, s: Math.round((Date.now() - st.t0) / 1000), e: st.err || undefined,
         ms: st.frames ? Math.round(st.rms / st.frames) : undefined, mx: st.rmax || undefined, eng: st.eng === 1 ? undefined : st.eng < 0 ? 'err' : st.pct + '%', tf: st.torchFail || undefined });
+      // 205-а: як читались кадри — з цифрами (kf), різних головних чисел (hv), найчастіше скільки разів (hm), від першої зеленої рамки до знімка, с (gt)
+      if (o.track && st.kf) { var hv = 0, hm = 0; for (var q in st.hc) { hv++; if (st.hc[q] > hm) hm = st.hc[q]; } o.track('cam_r', { k: kind, kf: st.kf, hv: hv, hm: hm, gt: st.gt ? Math.round(st.gt / 100) / 10 : undefined }); }
       if (deliver && st.shots.length) o.done(st.shots.slice());
       else if (prevFocus && prevFocus.focus) try { prevFocus.focus(); } catch (e) { /* зник */ }
     }
