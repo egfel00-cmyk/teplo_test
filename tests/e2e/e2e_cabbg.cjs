@@ -69,6 +69,8 @@ const php = code => execFileSync('php', ['-r', `define('TEPLO',1); foreach (['co
   ok('«Відключити кабінет» ХТМ (с подтверждением) → не подключён', await p.evaluate(() => window.TeploSync.api('GET', '/cab/htm').then(j => j.connected)) === false && await vis('[data-key=prefs-cab-htm-connect]'));
   // 5. вода: «Відправити у фоні» → очередь сервера → cron → «передано» (підтверджено сайтом)
   // 182-а: у записі з гарячою (Харків) — окремі рядки ХТМ і Водоканалу, у кожного своя кнопка (gw-bg-vk), не стара «vk-bg»
+  // 202-а: запис «wnow» — сьогоднішній, а demo живе в 2026-11-10: з 1 грудня запис став «не цього місяця» й блоку відправки не було (червоне з 200-ї) — день застосунку = сьогодні
+  await p.evaluate(d => { const s = JSON.parse(localStorage.getItem('teplo.v1')); s.demoToday = d; s.updatedAt = Date.now(); localStorage.setItem('teplo.v1', JSON.stringify(s)); }, today); await p.reload(); await wait(1200);
   await p.goto(U + '#wrec-wnow'); await wait(1500); if (!(await p.$eval('[data-key=where-water]', d => d.open).catch(() => true))) await p.click('[data-key=where-water-sum]'); await wait(400);
   ok('вода: рядок Водоканалу — своя «Надіслати у Водоканал» (btn dest-bg), що надішлемо — гаряча й холодна', (await p.$eval('[data-key=gw-bg-vk]', x => x.className).catch(() => '')) === 'btn dest-bg' && /гаряча 176.*холодна 440/.test(await txt('[data-key=gw-what-vk]')), await txt('[data-key=gw-vk]'));
   if (process.env.SHOT) { const el = await p.$('[data-key=where-water]'); if (el) await el.screenshot({ path: '/tmp/bg_water.png' }); }

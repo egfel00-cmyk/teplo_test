@@ -9385,9 +9385,11 @@
   function pvBills(k) {
     var p = place(), ms = wmeters(), b = '';
     var fld = function (id, lbl, attrs, val) { return '<div class="field"><label for="' + id + '">' + lbl + '</label><div class="ctl"><input id="' + id + '" class="num" autocomplete="off" ' + attrs + ' value="' + esc(val) + '"></div></div>'; };
-    if (k === 'heat') b = '<div class="grid2">' + hmAccField() + fld('p-abon', esc(t('p_abon_l')), 'inputmode="decimal"', bill().abon.toFixed(2).replace('.', ',')) + mzkField() + '</div>';
-    if (k === 'hot') b = myProv('hot') && !hotInh(p) ? '' : waccFields('ph', wcfg(), false, 'hot');   // 176-я: рахунок за гарячу — окремо
-    if (k === 'water') b = waccForm() + '<div class="grid2">' + ms.map(function (m) { return wvkField(m, ms.length > 1 ? t('wm_vkid_for', { m: wname(m) }) : t('wm_vkid')); }).join('') + '</div>';
+    // 202-а (власник 01.12, скрін: «два блоки з тією самою інформацією — навіщо?»): рахунок і прізвище, що вже в блоці «Передача показань» над цим, тут не повторюємо
+    var vkTop = hcOn() && !myProv('cold') && (!prvOf('water') || prvOf('water').via === 'hvk'), htmTop = hcOn() && hotIsHtm(p) && !myProv('hot');
+    if (k === 'heat') b = '<div class="grid2">' + (hcOn() && heatHtm() && hcConnP(p) && hcAcc({ place: p.id }) ? '' : hmAccField()) + fld('p-abon', esc(t('p_abon_l')), 'inputmode="decimal"', bill().abon.toFixed(2).replace('.', ',')) + mzkField() + '</div>';
+    if (k === 'hot') b = myProv('hot') && !hotInh(p) || htmTop ? '' : waccFields('ph', wcfg(), false, 'hot');   // 176-я: рахунок за гарячу — окремо
+    if (k === 'water') b = (vkTop ? '' : waccForm()) + '<div class="grid2">' + ms.map(function (m) { return wvkField(m, ms.length > 1 ? t('wm_vkid_for', { m: wname(m) }) : t('wm_vkid')); }).join('') + '</div>';
     if (k === 'elec' || k === 'gas') { var sm = smeters(k); b = sm.map(function (m) { return (sm.length > 1 ? '<p class="small muted pv-mname">' + esc(ename(m)) + '</p>' : '') + '<div class="grid2">' + sprovFields(k, m) + '</div>'; }).join('') + sheatRow(k); }
     return b ? '<div class="prov-bills" data-key="pv-bills-' + k + '"><p class="prov-bills-t">' + esc(t('pv_bills_t')) + '</p>' + b + '</div>' : '';
   }
