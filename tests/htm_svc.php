@@ -365,5 +365,14 @@ Db::q('DELETE FROM rate_limits'); stand('act=set&scenario=ok&today=2026-11-12&ro
 $r = $b->req('POST', '/api/cab/htm/hot', ['acc' => '1000000061', 'am' => 1, 'sur' => 'Тестовий', 'rid' => 'a4', 'place' => 'p1', 'date' => '12.11.2026', 'items' => [['sn' => '777777', 'value' => '179', 'name' => 'Кухня']], 'lang' => 'uk']);
 $aj = (int)($r->body['job']['id'] ?? 0); HtmSvc::cron(time() + 3600); $jr = Db::one('SELECT status, result FROM cab_jobs WHERE id = ?', [$aj]); $res = json_decode((string)$jr['result'], true) ?: [];
 ok('198: № не той — «на сайті водоміри гарячої: № 20123456, № 20123457… ваш «Кухня»… впишіть номер»', $jr['status'] === 'failed' && ($res['why'] ?? '') === 'hot_sn' && str_contains((string)$res['human'], '№ 20123456, № 20123457') && str_contains((string)$res['human'], '«Кухня»'), $res);
+// 200-а (власник 01.12: «в одній квартирі — логін і пароль, в іншій — рахунок і прізвище; дати ввести й те, й те»): «Перевірити» вхід за рахунком — нічого не вносячи
+Db::q('DELETE FROM rate_limits'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=tpl&acclogin=on'); $nj = (int)Db::one('SELECT COUNT(*) AS n FROM cab_jobs')['n'];
+$r = $b->req('POST', '/api/cab/htm/acccheck', ['acc' => '1000000061', 'sur' => 'Тестовий', 'lang' => 'uk']);
+ok('200: acccheck — ХТМ впустив, розділ гарячої є; черги немає, нічого не внесли', $r->status === 200 && !empty($r->body['ok']) && ($r->body['hot']['found'] ?? null) === true && (int)Db::one('SELECT COUNT(*) AS n FROM cab_jobs')['n'] === $nj, $r->body);
+$r = $b->req('POST', '/api/cab/htm/acccheck', ['acc' => '1000000061', 'sur' => 'Іванов', 'lang' => 'uk']);
+ok('200: acccheck чуже прізвище — 422 bad_acc словами', $r->status === 422 && ($r->body['error'] ?? '') === 'cab_bad_acc' && str_contains((string)($r->body['human'] ?? ''), 'не впустив'), $r->body);
+$r = $b->req('POST', '/api/cab/htm/acccheck', ['acc' => '12', 'sur' => 'Тестовий', 'lang' => 'uk']); ok('200: acccheck без рахунку — 422 hot_acc', $r->status === 422 && ($r->body['error'] ?? '') === 'cab_hot_acc', $r->body);
+stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=tpl&acclogin='); Db::q('DELETE FROM rate_limits');
+$r = $b->req('POST', '/api/cab/htm/acccheck', ['acc' => '1000000061', 'sur' => 'Тестовий', 'lang' => 'uk']); ok('200: acccheck — вхід за рахунком закритий (зареєстрований) → 409 acc_closed', $r->status === 409 && ($r->body['error'] ?? '') === 'cab_acc_closed', $r->body);
 stand('act=reset'); stand('act=set&scenario=ok&today=2026-11-12&robot_delay=99999&hot=&acclogin='); Db::q('DELETE FROM rate_limits'); Db::q('DELETE FROM cab_jobs');
 echo "\nИтог: $pass OK, $fail FAIL\n"; exit($fail ? 1 : 0);

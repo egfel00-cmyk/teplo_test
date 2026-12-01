@@ -42,7 +42,8 @@ final class VkSvc {
     $p = self::js($j['payload']); $r = self::js($j['result']);
     return ['id' => (int)$j['id'], 'acc' => $j['acc'], 'rid' => $p['rid'] ?? null, 'place' => $p['place'] ?? null, 'items' => array_map(fn($x) => ['name' => $x['name'], 'value' => $x['value'], 'kind' => $x['kind'] ?? null], (array)($p['items'] ?? [])),
       'status' => $j['status'], 'text' => $r['text'] ?? '', 'why' => $r['why'] ?? null, 'human' => $r['human'] ?? null, 'auto' => !empty($p['auto']),
-      'at' => strtotime((string)$j['created_at']) ?: null, 'doneAt' => $r['doneAt'] ?? null, 'nextAt' => in_array($j['status'], ['queued', 'sending'], true) ? (int)$j['next_at'] : null, 'card' => (int)($p['card'] ?? 0)]
+      'at' => strtotime((string)$j['created_at']) ?: null, 'doneAt' => $r['doneAt'] ?? null, 'nextAt' => in_array($j['status'], ['queued', 'sending'], true) ? (int)$j['next_at'] : null, 'card' => (int)($p['card'] ?? 0),
+      'tries' => (int)($j['tries'] ?? 0), 'max' => self::DOWN_TRIES]   // 200-я: «спроба N з M, повторимо о …» — людині видно, що відбувається
       + (!empty($r['meters']) ? ['meters' => array_values((array)$r['meters'])] : []) + (!empty($r['done']) ? ['done' => array_values((array)$r['done'])] : []) + (!empty($r['skipped']) ? ['skipped' => array_values((array)$r['skipped'])] : []);
   }
   /** GET /api/vk/jobs */

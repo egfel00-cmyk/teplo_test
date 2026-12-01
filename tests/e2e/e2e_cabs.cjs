@@ -57,7 +57,9 @@ const php = code => execFileSync('php', ['-r', `define('TEPLO',1); foreach (['co
   await p.goto(U + '#pvp-elec-' + garId); await wait(1500);
   ok('свій постачальник гаража (ГК «Мотор») — «Передаєте самі», без кнопок підключення', /ГК «Мотор»/.test(await txt('[data-key=pvp-send]')) && /Передаєте самі/.test(await txt('[data-key=cb-own-elec]')) && !(await p.$('[data-key=cb-own-elec] .btn')));
   await p.goto(U + '#pvp-heat-main'); await wait(1500);
-  ok('178-а/185-я: екран ХТМ квартири — «Вносимо показання тепла й гарячої води в кабінет ХТМ цієї квартири»', /тепла й гарячої води в кабінет ХТМ цієї квартири/.test(await txt('[data-key=prefs-cab-htm]')), await txt('[data-key=prefs-cab-htm]'));
+  // 200-а: гарячу бере ХТМ — два способи входу карткою кожен (рахунок і прізвище · e-mail і пароль)
+  ok('178-а/185-я/200-а: екран ХТМ квартири — «Вносимо показання тепла й гарячої води на сайт ХТМ … тим способом», картки обох способів', /тепла й гарячої води на сайт ХТМ/.test(await txt('[data-key=prefs-cab-htm]'))
+    && /Особовий рахунок і прізвище/.test(await txt('[data-key=hw-way-acc-pvp]')) && /E-mail і пароль кабінету ХТМ/.test(await txt('[data-key=hw-way-cab-pvp]')), await txt('[data-key=prefs-cab-htm]'));
   await p.goto(U + '#pvp-gas-main'); await wait(1500);
   ok('газ: Газмережі, «Передаєте самі», рахунок Нафтогазу', /Газмереж/.test(await txt('[data-key=cb-self-gas]')) && /123456789/.test(await txt('[data-key=cb-self-gas]')));
   await prov('htm');

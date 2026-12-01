@@ -41,7 +41,7 @@ const D = '2026-11-12';
   ok('2. вхід квартири Б — на сервері places.p2, основного немає, квартири А — немає', s1.places && s1.places.p2 && !s1.places.main && s1.connected === false, s1);
   ok('2. …блок: «Вхід ХТМ цієї квартири: test@stand.local», плашка «Підключено»', /Вхід ХТМ цієї квартири: test@stand\.local/.test(await txt('[data-key=cb-hp-st-p2]')) && /Підключено/.test(await txt('[data-key=pvp-send] [data-key=cb-st]')), await txt('[data-key=pvp-send]'));
   await go('pvp-heat-main');
-  ok('3. квартира А — свій блок: не підключено (вхід Б сюди не потрапив)', /не підключено/.test(await txt('[data-key=cb-htm-off]')) && await has('[data-key=hp-pvp-main]') && !/test@stand/.test(await txt('[data-key=pvp-send]')), await txt('[data-key=pvp-send]'));
+  ok('3. квартира А — свій блок: не підключено (вхід Б сюди не потрапив)', (/не підключено/.test(await txt('[data-key=cb-htm-off]')) || /Не підключено/.test(await txt('[data-key=hwb-st-pvp]'))) && await has('[data-key=hp-pvp-main]') && !/test@stand/.test(await txt('[data-key=pvp-send]')), await txt('[data-key=pvp-send]'));
   await p.click('[data-key=hp-pvp-main]'); await wait(400);
   await p.fill('#hp-email', 'test@stand.local'); await p.fill('#hp-pass', 'stand-pass-123'); await p.check('#hp-consent'); await p.click('[data-key=hp-pvp-main-save]'); await wait(4500);
   const s2 = await api('GET', '/cab/htm');

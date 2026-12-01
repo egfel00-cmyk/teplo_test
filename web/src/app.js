@@ -2271,11 +2271,14 @@
   /** Прізвище для ХТМ: з кабінету (рахунок у ньому) або вписане людиною (p.water.hsur). */
   function hwSur(p) { var a = hwAcc(p), c = a && hcConnP(p) ? hcAccsFor(p).filter(function (x) { return x.acc === a; })[0] : null; return c && c.sur ? String(c.sur) : String(((p && p.water) || {}).hsur || '').trim(); }
   /** Як надсилати гарячу в ХТМ: 'cab' — підключеним входом (рахунок у кабінеті), 'acc' — входом за рахунком і прізвищем, '' — бракує даних. */
-  function hwMode(p) { if (!hwAcc(p)) return ''; if (hcConnP(p) && !hwForeign(p)) return 'cab'; return dgt(hwAcc(p)).length >= 5 && String(((p && p.water) || {}).hsur || '').trim().length >= 2 ? 'acc' : ''; }
+  function hwMode(p) { if (!hwAcc(p)) return ''; if (hcConnP(p) && !hwForeign(p)) return 'cab'; return dgt(hwAcc(p)).length >= 5 && String(((p && p.water) || {}).hsur || '').trim().length >= 2 && !hwaBad(p) ? 'acc' : ''; }
+  /** 200-а: «Перевірити» вхід за рахунком сказав «не впускає» / «закрито» / «немає гарячої» саме для цих даних — цим способом не шлемо, картка способу каже, що робити. */
+  function hwaBad(p) { var k = hwaChk(p); return !!(k && (!k.ok && /^(bad_acc|hot_sur|hot_acc|acc_closed)$/.test(k.code || '') || k.ok && k.hot && k.hot.found === false)); }
   /** Чи є все для Водоканалу (рахунок і прізвище цієї квартири). */
   function gwVkData(p) { var w = (p && p.water) || {}; return dgt(waccW(w, 'cold')).length >= 5 && String(w.surname || '').trim().length >= 2; }
   /** Дані адресата в його блоці: рядок (усе є) або поля (бракує чи «Змінити»). */
   function gwData(p, to) {
+    if (to !== 'vk') return gwDataHtm(p);
     var vk = to === 'vk', w = (p && p.water) || {}, mode = vk ? '' : hwMode(p), acc = vk ? waccW(w, 'cold') : hwAcc(p), sur = vk ? String(w.surname || '').trim() : hwSur(p);
     var need = vk ? !gwVkData(p) : !mode, k = 'gwd-' + to;
     if (!need && !GWD.edit[to]) {
@@ -2302,6 +2305,25 @@
     if (!vk && !cab && hcMember(p) && !hcPlace(p)) h += '<p class="small muted gw-in" data-key="gw-hp-none">' + esc(t('hp_none')) + '</p>' + hpOwn(p, 'gw');
     return h;
   }
+  /** 200-а: ХТМ у рядку гарячої — дані готові: рядок «Рахунок … · Прізвище · яким входом» + «Змінити»; інакше (чи «Змінити») — той самий шаблон двох способів, що на екрані постачальника. */
+  function gwDataHtm(p) {
+    var mode = hwMode(p), acc = hwAcc(p), sur = hwSur(p), k = 'gwd-htm';
+    var foreign = hcConnP(p) && hwForeign(p) && !hwaHas(p) ? '<p class="small gw-why" data-key="gw-why-htm">' + esc(hcMember(p) && !hcPlace(p) ? t('gw_acc_foreign_sh', { a: hwAcc(p) }) : t('gw_acc_foreign', { a: hwAcc(p), e: hcLoginFor(p) })) + '</p>' : '';
+    if (mode && !GWD.edit.htm && HWA.busy !== p.id) return '<p class="small gw-data-l" data-key="' + k + '"><span class="muted">' + esc(t('gwd_acc')) + '</span> <b class="tn">' + esc(acc) + '</b>' + (sur ? ' · <b>' + esc(sur) + '</b>' : '') +
+      '<span class="muted"> · ' + esc(t(mode === 'cab' ? 'gwd_src_cab' : 'gwd_src_acc')) + '</span> <button type="button" class="linkbtn" data-act="gwd-edit" data-to="htm" data-key="' + k + '-edit">' + esc(t('change')) + '</button></p>';
+    var b = gwWayB(p);
+    return foreign + hwWays(p, 'gw', b) + (GWD.edit.htm && mode ? '<p class="small"><button type="button" class="linkbtn" data-act="gwd-edit" data-to="htm" data-key="' + k + '-cancel">' + esc(t('hwa_done')) + '</button></p>' : '');
+  }
+  /** Картка «e-mail і пароль» у рядку гарячої: підключено — чим (без імен), не підключено чи пароль не діє — форма входу квартири (hpOwn). */
+  function gwWayB(p) {
+    var pc = hcPlace(p);
+    if (pc && pc.state === 'bad_login') return '<p class="small warn-ink gw-in" data-key="gw-hp-relog">' + esc(t('hp_relog', { e: pc.login })) + '</p>' + hpOwn(p, 'gw');
+    if (pc) return '<p class="small muted gw-in" data-key="gw-hp-on">' + esc(t('hp_on_l', { e: pc.login })) + '</p>';
+    if (hcViaOwner(p)) return '<p class="small muted gw-in" data-key="gw-via-owner2">' + esc(t('shp_via_cab')) + '</p>';
+    if (hcAptMain(p)) return '<p class="small muted gw-in" data-key="gw-main-on">' + esc(t('hp_on_l', { e: (HC.st && HC.st.login) || '' })) + '</p>';
+    // 183-я: учасник спільної — «Вхід ХТМ цієї квартири не підключено» і вхід саме цієї квартири (без імен і «вашого кабінету»)
+    return (hcMember(p) ? '<p class="small muted gw-in" data-key="gw-hp-none">' + esc(t('hp_none')) + '</p>' : '') + hpOwn(p, 'gw');
+  }
   /** Зберегти дані адресата з полів: рахунок (≥ 5 цифр) і прізвище (літери) — у налаштуваннях квартири (ті самі, що в «Налаштуваннях» → постачальник). */
   function gwDataSave(f) {
     var p = place(), to = f.getAttribute('data-to'); if (!p) return;
@@ -2316,8 +2338,133 @@
     }
     toast(t('gwd_saved')); render(true);
   }
+  // ================= 200-а (власник 01.12 09:37: «давати людині пряму й правильну зворотний зв'язок — що відбувається з відправкою, що буде далі, який прогрес») =================
+  function tgOn() { var a = window.TeploSync && window.TeploSync.account; return !!(a && a.telegram); }
+  /** Черга словами: {c, t (плашка), why (що відбувається й що далі)} або null. org — «Водоканалу» / «ХТМ». */
+  function jobProg(j, org) {
+    if (!j) return null; var now = Date.now() / 1000, at = j.nextAt || 0, tell = t(tgOn() ? 'jp_tell_tg' : 'jp_tell');
+    if (j.status === 'sending') return { c: 'info', t: t('jp_sending'), why: t('jp_sending_s', { o: org }) };
+    if (j.status === 'queued' && j.tries > 0) return { c: 'warn', t: t('jp_retry'), why: t('jp_retry_s', { o: org, n: j.tries, m: j.max || 9, at: at ? lbWhen(at) : '…' }) + ' ' + tell };
+    if (j.status === 'queued' && at > now + 90) return { c: 'info', t: t('jp_at', { at: hcHM(at) }), why: tell };
+    if (j.status === 'queued') return { c: 'info', t: t('gw_st_q'), why: t('jp_q_s') + ' ' + tell };
+    if (j.status === 'pending') return { c: 'info', t: t('gw_st_chk'), why: (at ? t('jp_chk_s', { at: lbWhen(at) }) : t('jp_chk_s0')) + ' ' + tell };
+    return null;
+  }
+  // ================= 200-а (власник 01.12 09:31–09:33): вхід на сайт ХТМ для квартири — ДВА способи, один шаблон =================
+  // «В одній квартирі вхід у постачальника логіном і паролем, в іншій — прізвищем і особовим рахунком; ми не знаємо, як людина заходить — давати ввести і те, і те;
+  // дані мають проростати всюди; люди не знаходять, куди вписати рахунок і прізвище, і не можуть передати гарячу в ХТМ у фоні — один шаблон для всіх таких випадків».
+  // hwWays(p, де, b) — екран постачальника квартири (ХТМ) і рядок ХТМ на сторінці гарячої: 1) «Особовий рахунок і прізвище» — p.water.acc.hot + p.water.hsur (ті самі поля,
+  // що й «Рахунок за гарячу» в налаштуваннях лічильника; перевірка — POST /cab/htm/acccheck → p.water.hchk), 2) «E-mail і пароль кабінету» — вхід квартири (hp) чи основний.
+  // Новий постачальник із кількома способами входу — так само: картка на спосіб, статус плашкою, дані — в одному місці стану.
+  var HWA = { edit: {}, err: {}, val: {}, busy: '' };
+  /** Чи треба квартирі «вхід за рахунком»: є живий водомір гарячої, гарячу бере ХТМ. */
+  function hwaNeed(p) { return !!(p && ((p.water && p.water.meters) || []).some(function (m) { return cbLive(m) && m.kind === 'hot'; }) && hotIsHtm(p)); }
+  function hwaHas(p) { var w = (p && p.water) || {}; return dgt(waccOf(p, 'hot')).length >= 5 && String(w.hsur || '').trim().length >= 2; }
+  /** Перевірка саме цих рахунку й прізвища (змінили — стара не про них). */
+  function hwaChk(p) { var w = (p && p.water) || {}, c = w.hchk; return c && c.a === dgt(waccOf(p, 'hot')) && c.s === String(w.hsur || '').trim().toUpperCase() ? c : null; }
+  /** Плашка способу «рахунок і прізвище»: {c, t, why}. */
+  function hwaSt(p) {
+    if (HWA.busy === p.id) return { c: 'info', t: t('hwa_st_chk'), why: '' };
+    if (!hwaHas(p)) return { c: 'neutral', t: t('hwa_st_none'), why: '' };
+    var k = hwaChk(p);
+    if (!k && hcConnP(p) && !hwForeign(p) && hcAccsFor(p).some(function (x) { return x.acc === dgt(waccOf(p, 'hot')); })) return { c: 'neutral', t: t('hwa_st_cab'), why: t('hwa_cab_s') };
+    if (!k) return { c: 'info', t: t('hwa_st_set'), why: t('hwa_unchk') };
+    var d = lbWhen(k.at || 0);
+    if (k.ok && k.hot && k.hot.found === false) return { c: 'warn', t: t('hwa_st_nohot'), why: t('hwa_nohot', { d: d }) };
+    if (k.ok) return { c: 'ok', t: t('hwa_st_ok'), why: t('hwa_ok', { d: d }) };
+    if (k.code === 'acc_closed') return { c: 'warn', t: t('hwa_st_closed'), why: k.human || '' };
+    if (k.code === 'down' || k.code === 'net') return { c: 'warn', t: t('hwa_st_down'), why: (k.human || '') + ' ' + t('hwa_down_s') };
+    return { c: 'bad', t: t('hwa_st_bad'), why: k.human || '' };
+  }
+  /** Спосіб «вхід кабінету» (e-mail і пароль): {c, t}. */
+  function hwbSt(p) {
+    var pc = hcPlace(p);
+    if (pc) return pc.state === 'bad_login' ? { c: 'bad', t: t('cb_st_relog') } : { c: 'ok', t: t('cb_st_on') };
+    if (hcAptMain(p) || hcViaOwner(p)) return { c: 'ok', t: t('cb_st_on') };
+    return { c: 'neutral', t: t('cb_st_off') };
+  }
+  function hwaCard(p, where) {
+    var w = (p && p.water) || {}, k = p.id + '|' + where, st = hwaSt(p), edit = HWA.edit[k] || !hwaHas(p), acc = waccOf(p, 'hot'), sur = String(w.hsur || '').trim(), id = esc(p.id);
+    var h = '<li class="hw-way" data-key="hw-way-acc-' + where + '"><div class="hw-way-h"><span class="hw-way-t"><b>' + esc(t('hwa_a_t')) + '</b><span class="small muted">' + esc(t('hwa_a_s')) + '</span></span>' +
+      '<span class="pill ' + st.c + '" data-key="hwa-st-' + where + '">' + esc(st.t) + '</span></div>';
+    if (!edit) {
+      h += cpList([cpRow(t('hwa_acc_s'), acc, dgt(acc), 'tn', 'hwa-acc-' + where), cpRow(t('hwa_sur_s'), sur, sur, '', 'hwa-sur-' + where)], 'hwa-rows-' + where);
+      if (st.why) h += '<p class="small hw-why ' + (st.c === 'bad' || st.c === 'warn' ? 'warn-ink' : st.c === 'ok' ? 'ok-ink' : 'muted') + '" data-key="hwa-why-' + where + '">' + esc(st.why) + '</p>';
+      return h + '<p class="cb-acts hw-acts"><button class="btn sec" data-act="hwa-check" data-pid="' + id + '" data-key="hwa-check-' + where + '"' + (HWA.busy ? ' disabled' : '') + '>' + (HWA.busy === p.id ? SPIN : ico('check', 18)) + '<span>' + esc(t('cb_check')) + '</span></button>' +
+        '<button class="linkbtn" data-act="hwa-edit" data-pid="' + id + '" data-w="' + esc(where) + '" data-key="hwa-edit-' + where + '">' + esc(t('change')) + '</button>' +
+        '<button class="linkbtn danger-ink" data-act="hwa-clear" data-pid="' + id + '" data-key="hwa-clear-' + where + '">' + esc(t('hwa_clear')) + '</button></p></li>';
+    }
+    var kept = HWA.val[k] || {}, accs = hcAccsFor(p) || [];
+    var vsur = String(w.surname || '').trim();
+    h += '<form class="hwa-form" data-pid="' + id + '" data-w="' + esc(where) + '" novalidate data-key="hwa-form-' + where + '"><div class="gw-data-g">' +
+      '<div class="field"><label for="hwa-acc-' + where + '">' + esc(t('hwa_acc')) + '</label><input id="hwa-acc-' + where + '" name="acc" class="num" inputmode="numeric" autocomplete="off" value="' + esc(kept.acc !== undefined ? kept.acc : acc) + '"></div>' +
+      '<div class="field"><label for="hwa-sur-' + where + '">' + esc(t('hwa_sur')) + '</label><input id="hwa-sur-' + where + '" name="sur" autocomplete="family-name" value="' + esc(kept.sur !== undefined ? kept.sur : sur) + '"></div></div>';
+    if (accs.length) h += '<p class="small muted gw-acc-in">' + esc(t('gwd_in_cab')) + ' ' + accs.map(function (x) { return '<button type="button" class="chip" data-act="hwa-pick" data-v="' + esc(x.acc) + '" data-s="' + esc(x.sur || '') + '" data-key="hwa-pick-' + esc(x.acc) + '">' + esc(x.acc) + (x.sur ? ' · ' + esc(x.sur) : '') + '</button>'; }).join(' ') + '</p>';
+    if (!sur && vsur && kept.sur === undefined) h += '<p class="small gw-acc-in"><button type="button" class="chip" data-act="hwa-same" data-s="' + esc(vsur) + '" data-key="hwa-same-' + where + '">' + esc(t('gwd_same', { s: vsur })) + '</button></p>';
+    if (HWA.err[k]) h += '<p class="small gw-why warn-ink" role="alert" data-key="hwa-err-' + where + '">' + esc(HWA.err[k]) + '</p>';
+    else if (st.why && st.c !== 'info') h += '<p class="small hw-why warn-ink" data-key="hwa-why-' + where + '">' + esc(st.why) + '</p>';
+    return h + '<div class="gw-data-b"><button class="btn sec" type="submit" data-key="hwa-save-' + where + '">' + esc(t('hwa_save')) + '</button>' +
+      (hwaHas(p) ? ' <button type="button" class="linkbtn" data-act="hwa-edit" data-pid="' + id + '" data-w="' + esc(where) + '" data-key="hwa-cancel-' + where + '">' + esc(t('cancel')) + '</button>' : '') + '</div></form></li>';
+  }
+  /** Обидва способи: картка «рахунок і прізвище» (коли гарячу бере ХТМ) і картка «e-mail і пароль» з тілом bBody (стан входу кабінету — свій для кожного місця). */
+  function hwWays(p, where, bBody) {
+    var two = hwaNeed(p), bs = hwbSt(p), heat = cbLive(cbHeatM(p));
+    // вступ — лише в рядку гарячої (на екрані постачальника те саме вже каже рядок «Вносимо … тим способом, що є в цієї квартири»)
+    var h = '<div class="hw-ways" data-key="hw-ways-' + where + '">' + (two && where !== 'pvp' ? '<p class="small muted hw-ways-t" data-key="hw-ways-lead-' + where + '">' + esc(t('hwa_lead')) + '</p>' : '') + '<ul class="hw-way-l">';
+    if (two) h += hwaCard(p, where);
+    h += '<li class="hw-way" data-key="hw-way-cab-' + where + '"><div class="hw-way-h"><span class="hw-way-t"><b>' + esc(t('hwa_b_t')) + '</b><span class="small muted">' + esc(t(two ? (heat ? 'hwa_b_s_h' : 'hwa_b_s_o') : 'hwa_b_s_t')) + '</span></span>' +
+      '<span class="pill ' + bs.c + '" data-key="hwb-st-' + where + '">' + esc(bs.t) + '</span></div>' + bBody + '</li></ul>';
+    // яким способом надішлемо гарячу зараз — одним рядком
+    if (two) { var md = hwMode(p); h += '<p class="small hw-use ' + (md ? 'ok-ink' : 'muted') + '" data-key="hw-use-' + where + '">' + (md ? ico('check', 16) + ' ' : '') + esc(t(md === 'cab' ? 'hwa_use_cab' : md === 'acc' ? 'hwa_use_acc' : 'hwa_use_none')) + '</p>'; }
+    return h + '</div>';
+  }
+  /** Записати рахунок і прізвище квартири (той самий стан, що читають рядок гарячої, налаштування лічильника, черга) і одразу перевірити. */
+  function hwaPut(p, acc, sur) {
+    var w = JSON.parse(JSON.stringify(p.water || { account: '', surname: '', meters: [] }));
+    waccPut(w, 'hot', acc); if (sur) w.hsur = sur; else delete w.hsur; delete w.hchk; w.hdAt = Date.now();
+    p.water = w; p.updatedAt = Date.now(); Object.keys(HW.err).forEach(function (x) { delete HW.err[x]; }); save();
+  }
+  function hwaCheck(p) {
+    if (!p || HWA.busy || !hwaHas(p)) return;
+    var acc = dgt(waccOf(p, 'hot')), sur = String(p.water.hsur || '').trim(); HWA.busy = p.id; safeRender();
+    var put = function (o) { var q = place(p.id); if (!q || !q.water) return; var w = JSON.parse(JSON.stringify(q.water)); w.hchk = Object.assign({ a: acc, s: sur.toUpperCase(), at: Math.round(Date.now() / 1000) }, o); q.water = w; q.updatedAt = Date.now(); save(); };
+    Y().api('POST', '/cab/htm/acccheck', { acc: acc, sur: sur, lang: S.lang }).then(function (j) {
+      HWA.busy = '';
+      if (j._status === 200 && j.ok) { put({ ok: 1, hot: j.hot || null }); toast(t(j.hot && j.hot.found === false ? 'hwa_t_nohot' : 'hwa_t_ok')); }
+      else { var code = String(j.error || '').replace(/^(cab|htm)_/, ''); put({ ok: 0, code: code === 'rate_limited' ? 'down' : code, human: String(j.human || t('hc_fail')).slice(0, 300) }); }
+      render(true);
+    }, function () { HWA.busy = ''; put({ ok: 0, code: 'net', human: t('hc_fail') }); render(true); });
+  }
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest && e.target.closest('[data-act^="hwa-"]'); if (!el) return; e.preventDefault();
+    var a = el.getAttribute('data-act'), f = el.closest('form.hwa-form'), p = place(el.getAttribute('data-pid') || (f && f.getAttribute('data-pid')) || '') || place(), w = el.getAttribute('data-w') || (f && f.getAttribute('data-w')) || '', k = p.id + '|' + w;
+    if (a === 'hwa-edit') { HWA.edit[k] = !HWA.edit[k]; delete HWA.err[k]; delete HWA.val[k]; render(true); if (HWA.edit[k]) setTimeout(function () { var i = document.getElementById('hwa-acc-' + w); if (i) i.focus(); }, 30); return; }
+    if (a === 'hwa-check') { hwaCheck(p); return; }
+    if (a === 'hwa-clear') { askOk(el, t('hwa_clear_q'), { yes: t('hwa_clear'), no: t('cancel') }) && (hwaPut(p, '', ''), toast(t('hwa_cleared')), render(true)); return; }
+    if (!f) return;
+    if (a === 'hwa-pick') { f.querySelector('[name="acc"]').value = el.getAttribute('data-v'); if (el.getAttribute('data-s')) f.querySelector('[name="sur"]').value = el.getAttribute('data-s'); hwaSave(f); return; }
+    if (a === 'hwa-same') { var i2 = f.querySelector('[name="sur"]'); if (i2) { i2.value = el.getAttribute('data-s'); i2.focus(); } }
+  });
+  function hwaSave(f) {
+    var p = place(f.getAttribute('data-pid')) || place(); if (!p) return; var w = f.getAttribute('data-w') || '', k = p.id + '|' + w;
+    var raw = { acc: (f.querySelector('[name="acc"]') || {}).value || '', sur: (f.querySelector('[name="sur"]') || {}).value || '' };
+    var acc = dgt(raw.acc), sur = String(raw.sur).trim().replace(/\s+/g, ' ');
+    var bad = acc.length < 5 ? t('gwd_bad_acc') : (sur.length < 2 || !/^[\p{L}'’ʼ\- ]+$/u.test(sur)) ? t('gwd_bad_sur') : /[ыэъёЫЭЪЁ]/.test(sur) ? t('gwd_bad_ukr') : '';
+    if (bad) { HWA.err[k] = bad; HWA.val[k] = raw; render(true); var i = document.getElementById('hwa-' + (acc.length < 5 ? 'acc' : 'sur') + '-' + w); if (i) i.focus(); return; }
+    delete HWA.err[k]; delete HWA.edit[k]; delete HWA.val[k]; delete GWD.edit.htm;
+    // рахунок із підключеного кабінету — вхід за рахунком для нього ХТМ закриває, перевіряти нема чого (надсилаємо входом кабінету)
+    var inCab = hcConnP(p) && (hcAccsFor(p) || []).some(function (x) { return x.acc === acc; });
+    hwaPut(p, acc, sur); toast(t(inCab ? 'gwd_saved' : 'hwa_saved')); render(true); if (!inCab) hwaCheck(p);
+  }
+  document.addEventListener('submit', function (e) {
+    if (!e.target || !e.target.classList || !e.target.classList.contains('hwa-form')) return;
+    e.preventDefault(); hwaSave(e.target);
+  });
   function gwVkCan(rec) { return !!(rec && hcOn() && vkcGate() === 'ok' && gwVkData(place()) && !wsentVk(rec) && !(rec.vkJob && /^(queued|sending)$/.test(rec.vkJob.status)) && wmeters().some(function (m) { return hasVal(rec, m.id); })); }
-  function gwHtmCan(rec) { var p = place(), hi = hwInfo(p), md = hwMode(p); return !!(rec && hcOn() && md && !(md === 'cab' && hi && hi.found === false) && !(rec.sent && rec.sent.htm) && !hwBusy(rec.htmJob) && hwItems(rec).length); }
+  function gwHtmCan(rec) { var p = place(), hi = hwInfo(p), md = hwMode(p), ck = md === 'acc' ? hwaChk(p) : null;
+    // 200-а: перевірка «за рахунком» сказала «не впускає» / «закрито» / «немає гарячої» — не шлемо, поки не виправлять (картка способу каже, як)
+    if (ck && (!ck.ok && /^(bad_acc|hot_sur|acc_closed)$/.test(ck.code || '') || ck.ok && ck.hot && ck.hot.found === false)) return false;
+    return !!(rec && hcOn() && md && !(md === 'cab' && hi && hi.found === false) && !(rec.sent && rec.sent.htm) && !hwBusy(rec.htmJob) && hwItems(rec).length); }
   /** Повна черга запису з сервера (причина why, рахунок, лічильники сайту Водоканалу) — у записі лише коротко. */
   function gwJob(rec, to) { var j = to === 'vk' ? rec.vkJob : rec.htmJob, st = to === 'vk' ? VJ.st : HC.st; return j && st && (st.jobs || []).filter(function (x) { return x.id === j.job; })[0] || null; }
   /** Статус показань для адресата одним словом-плашкою: {c: клас, t: текст, why?, code?}. */
@@ -2332,8 +2479,8 @@
     // 183-я (власник 23.11, скрін: «у вашому кабінеті немає гарячої» у спільній — це був його кабінет іншої квартири): невдача іншим входом — не про цю квартиру
     if (!vk && j && /^(failed|unknown)$/.test(j.status) && fj.via && fj.via !== (hwMode(place()) === 'acc' ? 'a' : hcMode(place()))) j = null;
     if (sent) return { c: 'ok', t: t(conf ? 'gw_st_ok' : 'gw_st_self', { d: fmtDate(sent) }) };
-    if (j && /^(queued|sending)$/.test(j.status)) return { c: 'info', t: t('gw_st_q') };
-    if (j && j.status === 'pending') return { c: 'info', t: t('gw_st_chk') };
+    // 200-а: черга — що відбувається й що далі (спроба N з M, коли повторимо, коли перевіримо журнал)
+    if (j && /^(queued|sending|pending)$/.test(j.status)) return jobProg(Object.assign({}, j, fj.id ? { tries: fj.tries, max: fj.max, nextAt: fj.nextAt || j.nextAt } : {}), t(vk ? 'jp_o_vk' : 'jp_o_htm'));
     if (j && j.status === 'rejected') return { c: 'bad', t: t('gw_st_bad'), why: j.reason || j.text || '' };
     if (err) return { c: 'warn', t: t('gw_st_fail'), why: err.human || '', code: String(err.error || '').replace(/^(cab|vk)_/, '') };
     if (j && /^(failed|unknown)$/.test(j.status)) return { c: 'warn', t: t('gw_st_fail'), why: j.human || j.text || '', code: fj.why || j.why || '' };
@@ -2411,9 +2558,8 @@
     if (fx) h += '<p class="small gw-why" data-key="gw-why-' + to + '">' + esc(String(fx.txt || st.why || '').slice(0, 400)) + '</p>' + (fx.fix ? '<div class="gw-fix" data-key="gw-fix-' + to + '">' + fx.fix + '</div>' : '');
     else if (st.why) h += '<p class="small gw-why" data-key="gw-why-' + to + '">' + esc(String(st.why).slice(0, 400)) + '</p>';
     // 198-а: рахунок і прізвище цього адресата — тут же (рядком чи полями)
-    if (on && !(!vk && hcPlace(p) && !hcPlaceOk(p))) h += gwData(p, to);
-    // 183-я: вхід квартири вписано, але він не діє — оновити пароль цього входу
-    if (on && !vk && hcPlace(p) && !hcPlaceOk(p)) h += '<p class="small warn-ink gw-in" data-key="gw-hp-relog">' + esc(t('hp_relog', { e: hcLoginFor(p) })) + '</p>' + hpOwn(p, 'gw');
+    // 200-а: ХТМ — обидва способи входу одним шаблоном (hwWays); вхід квартири, що не діє, — у картці «e-mail і пароль» (gwWayB)
+    if (on) h += gwData(p, to);
     // 180-я: спільна квартира — кабінетом власника; 182-а: свій вхід квартири — назвати його
     var vo = !vk && conn ? hcViaOwner(place()) : null;
     if (vo) h += '<p class="small muted gw-in" data-key="gw-via-owner">' + esc(t('shp_via_cab')) + '</p>';
@@ -2837,7 +2983,7 @@
       var w = j.rid && vjRec(j.rid); if (!w) return;
       if (!w.vkJob && j.card && w.card === j.card) { w.vkJob = { job: j.id }; ch = true; }   // «Відправити» в картці чату (121-а)
       if (!w.vkJob || w.vkJob.job !== j.id) return;
-      var c = { job: j.id, at: j.at, status: j.status, nextAt: j.nextAt || null, auto: !!j.auto, text: String(j.text || '').slice(0, 300), human: j.human ? String(j.human).slice(0, 300) : null };
+      var c = { job: j.id, at: j.at, status: j.status, nextAt: j.nextAt || null, auto: !!j.auto, text: String(j.text || '').slice(0, 300), human: j.human ? String(j.human).slice(0, 300) : null, tries: j.tries || 0, max: j.max || 0 };
       if (JSON.stringify(c) !== JSON.stringify(w.vkJob)) { w.vkJob = c; w.updatedAt = Date.now(); ch = true; }
       if (j.status === 'ok' && !wsentVk(w)) { w.sent = Object.assign({}, w.sent || {}, { vk: today() }); w.vkConf = { id: 'job-' + j.id, at: j.doneAt || j.at, text: String(j.text || '').slice(0, 300), via: 'cab' }; delete w.vkAt; w.updatedAt = Date.now(); ch = true; toast(t('vkc_ok_toast')); }
     });
@@ -2883,7 +3029,8 @@
   /** У блоці Водоканалу: виділена «Відправити у фоні» з припискою, що піде; у черзі — коли надішлемо (автовідправка — «Скасувати» / «Надіслати зараз»); не вийшло — чому. */
   function vjBox(rec) {
     vjLoad(!!(rec.vkJob && /^(queued|sending)$/.test(rec.vkJob.status) && Date.now() - VJ.at > 4000)); var j = rec.vkJob, h = '', list = vjItems(rec).map(function (x) { return x.name + ' — ' + x.value; }).join('; ');
-    if (j && (j.status === 'queued' || j.status === 'sending')) return '<div class="banner" data-key="vk-bg-q">' + ico('clock', 22) + '<div><p><b>' + esc(j.auto && j.status === 'queued' && j.nextAt ? t('vk_bg_q_at', { at: hcHM(j.nextAt) }) : t('vk_bg_q')) + '</b></p><p class="small">' + esc(list) + '</p>' +
+    var jp = j && /^(queued|sending)$/.test(j.status) && !(j.auto && j.status === 'queued' && !j.tries) ? jobProg(j, t('jp_o_vk')) : null;   // 200-а: прогрес словами
+    if (j && (j.status === 'queued' || j.status === 'sending')) return '<div class="banner' + (jp && jp.c === 'warn' ? ' warn' : '') + '" data-key="vk-bg-q">' + ico('clock', 22) + '<div><p><b>' + esc(jp ? jp.t : j.auto && j.status === 'queued' && j.nextAt ? t('vk_bg_q_at', { at: hcHM(j.nextAt) }) : t('vk_bg_q')) + '</b></p>' + (jp && jp.why ? '<p class="small" data-key="vk-bg-prog">' + esc(jp.why) + '</p>' : '') + '<p class="small">' + esc(list) + '</p>' +
       (j.status === 'queued' && j.auto ? '<div class="row-actions" style="margin-top:8px"><button class="btn" data-act="vj-now" data-id="' + j.job + '" data-key="vk-bg-now"' + (VJ.busy ? ' disabled' : '') + '>' + esc(t('vk_bg_now')) + '</button><button class="btn sec" data-act="vj-cancel" data-id="' + j.job + '" data-key="vk-bg-cancel"' + (VJ.busy ? ' disabled' : '') + '>' + esc(t('vk_bg_cancel')) + '</button></div>' : '') + '</div></div>';
     if (j && /^(failed|rejected|unknown)$/.test(j.status)) h += '<div class="banner ' + (j.status === 'unknown' ? 'warn' : 'bad') + '" role="alert" data-key="vk-bg-' + j.status + '">' + ico('alert', 22) + '<div><p><b>' + esc(t(j.status === 'failed' ? 'vk_bg_failed' : j.status === 'rejected' ? 'vk_bg_rej' : 'vk_bg_unk')) + '</b></p>' + (j.human || j.text ? '<p class="small">' + esc(j.human || j.text) + '</p>' : '') + '</div></div>';
     if (VJ.err && VJ.errFor === rec.id) h += '<div class="banner bad" role="alert" data-key="vk-bg-err">' + ico('alert', 22) + '<div><p>' + esc(VJ.err.human) + '</p></div></div>';
@@ -3401,12 +3548,15 @@
     hcLoad(); var st = HC.st; if (!st) return sec('', '', cbLine('muted', '', t('hc_loading')));
     var gH = g.ks.indexOf('hot') >= 0, what = cbLine('muted', '', t(gH ? (g.ks.indexOf('heat') >= 0 ? 'cb_htm_wa_h' : 'cb_htm_wa_o') : 'cb_htm_wa'));
     var pc = hcPlace(p), id = esc(p.id), jobs = (st.jobs || []).filter(function (j) { return j.place === p.id; }), tail = cbJob(jobs[0], 'cb-htm-last') + '<div class="cb-bg">' + hcbBox() + '</div>' + cbHtmCtc() + trustBox('htm', '', 'trust-prefs-htm');
+    // 200-а: гарячу бере ХТМ — обидва способи входу карткою кожен (рахунок і прізвище · e-mail і пароль), той самий шаблон, що на сторінці гарячої
+    var two = hwaNeed(p), wrap = function (b) { return two ? hwWays(p, 'pvp', b) : b; };
+    if (two) what = cbLine('muted', '', t(g.ks.indexOf('heat') >= 0 || cbLive(cbHeatM(p)) ? 'cb_htm_wa2_h' : 'cb_htm_wa2_o'));
     var hotLn = function (hi) { if (!gH) return ''; var hk = !hi ? 'cb_hot_unk' : hi.found === false ? 'cb_hot_none' : hi.open || hi.n ? 'cb_hot_ok' : 'cb_hot_closed';
       return cbLine(hk === 'cb_hot_none' ? 'cb-warn' : hk === 'cb_hot_ok' ? 'cb-ok' : 'muted', hk === 'cb_hot_ok' ? 'check' : '', t(hk), 'cb-htm-hot'); };
     if (pc) { var bad = pc.state === 'bad_login';
-      return sec(bad ? 'bad' : 'ok', t(bad ? 'cb_st_relog' : 'cb_st_on'), what + '<div class="cb-pl" data-key="cb-pl-htm-' + id + '">' + hpRow(p) + (bad ? '' : hotLn(hwInfo(p))) + '</div>' + tail); }
+      return sec(bad && !(two && hwMode(p) === 'acc') ? 'bad' : 'ok', t(bad && !(two && hwMode(p) === 'acc') ? 'cb_st_relog' : 'cb_st_on'), what + wrap('<div class="cb-pl" data-key="cb-pl-htm-' + id + '">' + hpRow(p) + (bad ? '' : hotLn(hwInfo(p))) + '</div>') + tail); }
     if (hcAptMain(p)) {
-      var accs = st.accounts || [], my = hcMine(p)[0] || '', hit = accs.filter(function (a) { return a.acc === my; })[0] || (accs.length === 1 ? accs[0] : null), h = what;
+      var accs = st.accounts || [], my = hcMine(p)[0] || '', hit = accs.filter(function (a) { return a.acc === my; })[0] || (accs.length === 1 ? accs[0] : null), h = '';
       h += cbLine('cb-ok', 'check', t('hp_on_l', { e: st.login }), 'cb-hp-st-' + p.id);
       if (accs.length > 1) h += '<div class="field cb-sel"><label for="cb-hacc-' + id + '">' + esc(t('cb_hacc')) + '</label><div class="ctl"><select id="cb-hacc-' + id + '" data-act="cb-hacc" data-pid="' + id + '" data-key="cb-hacc-' + id + '">' +
         (hit ? '' : '<option value="">' + esc(t('cb_hacc0')) + '</option>') + accs.map(function (a) { return '<option value="' + esc(a.acc) + '"' + (hit && hit.acc === a.acc ? ' selected' : '') + '>' + esc(a.acc + ' · ' + a.sur) + '</option>'; }).join('') + '</select></div></div>';
@@ -3421,12 +3571,14 @@
         '<button class="linkbtn" data-act="hc-popen" data-pid="' + id + '" data-w="pvp" data-key="cb-hp-edit-' + id + '">' + esc(t('cb_edit_login')) + '</button>' +
         (solo ? '<button class="btn danger quiet" data-act="hc-pref-off" data-key="prefs-cab-htm-off"' + (HC.busy ? ' disabled' : '') + '>' + esc(t('cb_off')) + '</button>' : '') + '</p>' +
         (HC.pf === p.id + '|pvp' ? hpOwn(p, 'pvp') : '');
-      return sec(st.state === 'captcha' ? 'warn' : 'ok', t(st.state === 'captcha' ? 'cb_st_cap' : 'cb_st_on'), h + tail);
+      return sec(st.state === 'captcha' ? 'warn' : 'ok', t(st.state === 'captcha' ? 'cb_st_cap' : 'cb_st_on'), what + wrap(h) + tail);
     }
     // спільна учасника без входу квартири: кабінет власника з його галочкою (180-я) — без імен
     if (hcViaOwner(p)) { var va = hwAcc(p);
-      return sec('ok', t('cb_st_on'), what + cbLine('cb-ok', 'check', t('shp_via_cab'), 'cb-htm-sh-' + p.id) + (va ? cpList([cpRow(t('cb_hacc'), va, va, 'tn', 'cb-hacc-' + p.id)]) : '') + hpOwn(p, 'pvp') + tail); }
-    return sec('neutral', t('cb_st_off'), what + cbLine('', '', t('hp_none'), 'cb-htm-off') + hpOwn(p, 'pvp') + cbHtmCtc() + trustBox('htm', '', 'trust-prefs-htm'));
+      return sec('ok', t('cb_st_on'), what + wrap(cbLine('cb-ok', 'check', t('shp_via_cab'), 'cb-htm-sh-' + p.id) + (va ? cpList([cpRow(t('cb_hacc'), va, va, 'tn', 'cb-hacc-' + p.id)]) : '') + hpOwn(p, 'pvp')) + tail); }
+    // 200-а: входу кабінету немає, а вхід за рахунком є — розділ уже працює (ним надсилаємо гарячу)
+    var aOk = two && hwMode(p) === 'acc', aSt = aOk ? hwaSt(p) : null;
+    return sec(aOk ? (aSt.c === 'ok' || aSt.c === 'info' ? 'ok' : aSt.c) : 'neutral', aOk ? t('cb_st_on') : t('cb_st_off'), what + wrap((two ? '' : cbLine('', '', t('hp_none'), 'cb-htm-off')) + hpOwn(p, 'pvp')) + cbHtmCtc() + trustBox('htm', '', 'trust-prefs-htm'));
   }
 
   /** Підпис рядка в «Налаштуваннях»: скільки постачальників підключено (кабінет ХТМ, Водоканал — є рахунок і прізвище або автовідправка, місцеві КП). */

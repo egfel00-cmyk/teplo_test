@@ -3858,3 +3858,25 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
 @container (max-width: 420px) { .gw-data-g { grid-template-columns: minmax(0, 1fr); } }
 .gw-data-b { display: flex; align-items: center; gap: 12px; margin-top: 10px; }
 .gw-data .gw-why { margin: 8px 0 0; }
+
+/* ---------- 200-а: вхід на сайт ХТМ квартири — два способи одним шаблоном (сторінка гарячої й екран постачальника квартири) ----------
+   Власник 01.12: «в одній квартирі — логін і пароль, в іншій — рахунок і прізвище; дати ввести й те, й те; один шаблон». Картки способів — рядками з лініями
+   (без «панелі в панелі»): назва й навіщо, праворуч плашка стану; під ними — дані рядками з «Копіювати» або поля. */
+.hw-ways { margin-top: 10px; container-type: inline-size; min-width: 0; }
+.hw-ways-t { margin: 0 0 4px; }
+.hw-way-l { list-style: none; margin: 0; padding: 0; }
+.hw-way { padding: 12px 0; border-top: 1px solid var(--c-line); min-width: 0; }
+.hw-way:last-child { padding-bottom: 6px; }
+.hw-way-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hw-way-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hw-way-t > b { font-size: var(--fs-m); line-height: 24px; }
+.hw-way-h .pill { flex: none; margin-top: 2px; }
+.hw-way > .my-rows { margin-top: 8px; }
+.hw-way .hwa-form, .hw-way .hp-own, .hw-way .hp-form, .hw-way .cb-pl { margin-top: 10px; }
+.hw-way .cb-pl > :first-child { margin-top: 0; }
+.hw-why { margin: 8px 0 0; display: block; }
+.hw-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 10px 0 0; }
+.hw-use { margin: 8px 0 0; display: flex; gap: 6px; align-items: flex-start; }
+.ok-ink.hw-use, .hw-why.ok-ink { color: var(--c-ok-ink, var(--c-ok)); }
+.hw-ways .gw-acc-in { margin: 8px 0 0; }
+:root:root .hw-acts .linkbtn.danger-ink { color: var(--c-bad-ink); font-weight: 500; }

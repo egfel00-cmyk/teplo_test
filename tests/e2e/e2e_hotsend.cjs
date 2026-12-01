@@ -40,8 +40,10 @@ const D = '2026-11-12';
   await put({ h1: '176', c1: '440' }, 'wnow'); await p.reload(); await wait(1200);
   await hot();
   // 198-а (власник 29.11: «непонятно, куда вводить фамилию… люди ожидали увидеть это на экране счётчика»): дані — полями тут же, статус «Впишіть дані»
-  ok('1. не підключено: ХТМ — «Впишіть дані», поля «Особовий рахунок ХТМ» і «Прізвище власника рахунку» тут же; «або підключіть вхід ХТМ…» → екран ХТМ', /Впишіть дані/.test(await txt('[data-key=gw-st-htm]')) && await has('#gwd-htm-acc') && await has('#gwd-htm-sur')
-    && /Особовий рахунок ХТМ/.test(await txt('[data-key=gwd-htm-form]')) && /Прізвище власника рахунку/.test(await txt('[data-key=gwd-htm-form]')) && (await p.getAttribute('[data-key=gwd-htm-login]', 'href')) === '#pvp-hot-main', await txt('[data-key=gw-htm]'));
+  // 200-а (власник 01.12: «в одній квартирі — логін і пароль, в іншій — рахунок і прізвище; дати ввести й те, й те, одним шаблоном»): дві картки способів
+  ok('1. не підключено: ХТМ — «Впишіть дані», два способи карткою: «Особовий рахунок і прізвище» (поля тут же) і «E-mail і пароль кабінету ХТМ» (кнопка підключити)', /Впишіть дані/.test(await txt('[data-key=gw-st-htm]')) && await has('#hwa-acc-gw') && await has('#hwa-sur-gw')
+    && /Особовий рахунок ХТМ за гарячу воду/.test(await txt('[data-key=hwa-form-gw]')) && /Прізвище власника рахунку/.test(await txt('[data-key=hwa-form-gw]')) && /двома способами/.test(await txt('[data-key=hw-ways-lead-gw]'))
+    && /E-mail і пароль кабінету ХТМ/.test(await txt('[data-key=hw-way-cab-gw]')) && await has('[data-key=hp-gw-main]') && /Не вписано/.test(await txt('[data-key=hwa-st-gw]')) && /Не підключено/.test(await txt('[data-key=hwb-st-gw]')), await txt('[data-key=gw-htm]'));
   ok('1. …Водоканал — «Впишіть дані», свої поля рахунку й прізвища (можуть бути інші, ніж у ХТМ)', /Впишіть дані/.test(await txt('[data-key=gw-st-vk]')) && await has('#gwd-vk-acc') && await has('#gwd-vk-sur') && /Особовий рахунок Водоканалу/.test(await txt('[data-key=gwd-vk-form]')), await txt('[data-key=gw-vk]'));
   ok('1. …кнопок «Надіслати» немає (нікому) — не пишемо «надсилаємо», поки бракує даних; «Передати самі» згорнуто', !(await has('[data-key^=gw-bg]')) && !/Надсилаємо/.test(await txt('[data-key=where-water]')) && !(await p.$eval('[data-key^=gw-self-d]', d => d.open)));
   // помилки полів — словами, тут же
@@ -52,9 +54,10 @@ const D = '2026-11-12';
   await p.fill('#gwd-vk-sur', 'Шевченко'); await p.click('[data-key=gwd-vk-save]'); await wait(800);
   const w1 = (await st()).places[0].water;
   ok('1. Водоканал: збережено в квартирі (ті самі поля, що в налаштуваннях) → рядок «Рахунок 905614 · Шевченко», «Змінити», кнопка «Надіслати у Водоканал»', w1.account === '905614' && w1.surname === 'Шевченко' && /Рахунок 905614 · Шевченко/.test(await txt('[data-key=gwd-vk]')) && await has('[data-key=gwd-vk-edit]') && await has('[data-key=gw-bg-vk]'), [w1, await txt('[data-key=gw-vk]')]);
-  ok('1. ХТМ: «Те саме, що для Водоканалу: Шевченко» — кнопкою в полі прізвища', /Те саме, що для Водоканалу: Шевченко/.test(await txt('[data-key=gwd-same]')), await txt('[data-key=gw-htm]'));
-  await p.click('[data-key=gwd-htm-login]'); await wait(1500);
-  ok('1. «підключіть вхід ХТМ ›» → екран постачальника гарячої квартири (185-я): «Вносимо показання тепла й гарячої води»', /#pvp-hot-main$/.test(p.url()) && /тепла й гарячої води/.test(await txt('[data-key=prefs-cab-htm]')), [p.url(), await txt('[data-key=prefs-cab-htm]')]);
+  ok('1. ХТМ: «Те саме, що для Водоканалу: Шевченко» — кнопкою в полі прізвища', /Те саме, що для Водоканалу: Шевченко/.test(await txt('[data-key=hwa-same-gw]')), await txt('[data-key=gw-htm]'));
+  await p.goto(U + '#pvp-hot-main'); await wait(1500);
+  ok('1. 200-а: екран постачальника гарячої квартири — той самий шаблон двох способів: «тепла й гарячої води … тим способом», обидві картки', /#pvp-hot-main$/.test(p.url()) && /тепла й гарячої води/.test(await txt('[data-key=prefs-cab-htm]'))
+    && await has('#hwa-acc-pvp') && /E-mail і пароль кабінету ХТМ/.test(await txt('[data-key=hw-way-cab-pvp]')) && await has('[data-key=hp-pvp-main]'), [p.url(), await txt('[data-key=prefs-cab-htm]')]);
 
   // 2. підключили обидва (як із їхніх екранів): ХТМ — e-mail і пароль; Водоканал — рахунок і прізвище
   ok('2. підключити ХТМ', await p.evaluate(() => window.TeploSync.api('POST', '/cab/htm/connect', { email: 'test@stand.local', password: 'stand-pass-123', phone: '0501112233', consent: true }).then(j => j._status)) === 200);
@@ -128,9 +131,9 @@ const D = '2026-11-12';
   await stand('act=set&scenario=ok&today=' + D + '&robot_delay=99999&hot=');
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('teplo.v1')); s.places[0].water.acc = Object.assign({}, s.places[0].water.acc || {}, { hot: '999999' }); s.updatedAt = Date.now(); localStorage.setItem('teplo.v1', JSON.stringify(s)); });
   await p.reload(); await wait(1500); await hot(); await wait(1500);
-  ok('7б. рахунок 999999 не в кабінеті: «немає в кабінеті ХТМ», поля рахунку й прізвища, рахунок кабінету кнопкою; кнопки ХТМ немає', /Рахунку 999999 немає в кабінеті ХТМ цієї квартири/.test(await txt('[data-key=gw-why-htm]')) && await has('#gwd-htm-acc') && (await p.$$('[data-act=gwd-pick]')).length >= 1 && !(await has('[data-key=gw-bg-htm]')), await txt('[data-key=gw-htm]'));
+  ok('7б. рахунок 999999 не в кабінеті: «немає в кабінеті ХТМ», поля рахунку й прізвища, рахунок кабінету кнопкою; кнопки ХТМ немає', /Рахунку 999999 немає в кабінеті ХТМ цієї квартири/.test(await txt('[data-key=gw-why-htm]')) && await has('#hwa-acc-gw') && (await p.$$('[data-act=hwa-pick]')).length >= 1 && !(await has('[data-key=gw-bg-htm]')), await txt('[data-key=gw-htm]'));
   if (process.env.SHOT) await (await p.$('[data-key=where-water]')).screenshot({ path: '/tmp/hw_foreign.png' });
-  await (await p.$('[data-act=gwd-pick]')).click(); await wait(800);
+  await (await p.$('[data-act=hwa-pick]')).click(); await wait(800);
   ok('7б. натиснув рахунок кабінету — збережено, «немає у вашому кабінеті» зникло (далі — як є в кабінеті: тут розділу гарячої немає → бот)', !/немає в кабінеті ХТМ цієї квартири/.test(await txt('[data-key=gw-htm]')) && /^\d{5,}$/.test(((await st()).places[0].water.acc || {}).hot || '') && (await has('[data-key=gw-bg-htm]') || await has('[data-key=gw-nohot-bot]')), [((await st()).places[0].water.acc || {}), await txt('[data-key=gw-htm]')]);
   // 7в. Водоканал: «який лічильник який» — вибір прямо в рядку (лічильники сайту прийшли з невдалої черги)
   const uid = await p.evaluate(() => window.TeploSync.api('GET', '/me').then(j => (j.user || {}).id));
@@ -242,17 +245,18 @@ const D = '2026-11-12';
     await q.evaluate(([s, d]) => { s.places[0].water.account = '905614'; s.places[0].water.surname = 'Шевченко'; if (s.places[0].meter) s.places[0].meter.account = ''; s.water = (s.water || []).filter(x => x.date !== d);
       s.water.push({ id: 'wam', place: 'main', date: d, vals: { h1: '180', c1: '450' }, createdAt: d + 'T09:00:00Z', updatedAt: Date.now(), sent: {} }); s.updatedAt = Date.now(); localStorage.setItem('teplo.v1', JSON.stringify(s)); }, [demo({ today: D }), D]);
     await qhot();
-    ok('11. без рахунку ХТМ: поле рахунку порожнє, «Впишіть дані», кнопки ХТМ немає', /Впишіть дані/.test(await qt('[data-key=gw-st-htm]')) && (await q.inputValue('#gwd-htm-acc')) === '' && !(await qh('[data-key=gw-bg-htm]')), await qt('[data-key=gw-htm]'));
-    await q.fill('#gwd-htm-acc', '1000000061'); await q.fill('#gwd-htm-sur', 'Іванов'); await q.click('[data-key=gwd-htm-save]'); await qw(800);
-    ok('11. вписав рахунок і прізвище → рядок «Рахунок 1000000061 · Іванов · вхід за рахунком, без пароля» і «Надіслати в ХТМ»', /Рахунок 1000000061 · Іванов · вхід за рахунком, без пароля/.test(await qt('[data-key=gwd-htm]')) && await qh('[data-key=gw-bg-htm]'), await qt('[data-key=gw-htm]'));
-    await q.click('[data-key=gw-bg-htm]'); await qw(1500); cron(); await qhot(); await qw(2500);
-    ok('11. чуже прізвище: «Не надіслано» і причина — «ХТМ не впустив за рахунком 1000000061 з прізвищем «ІВАНОВ»… перевірте за квитанцією»', /Не надіслано/.test(await qt('[data-key=gw-st-htm]')) && /ХТМ не впустив за рахунком 1000000061 з прізвищем «ІВАНОВ»/.test(await qt('[data-key=gw-why-htm]')), await qt('[data-key=gw-htm]'));
-    await q.click('[data-key=gwd-htm-edit]'); await qw(400); await q.fill('#gwd-htm-sur', 'Тестовий'); await q.click('[data-key=gwd-htm-save]'); await qw(800);
-    ok('11. «Змінити» → нове прізвище: стару причину сховали, знову «Надіслати в ХТМ»', /Тестовий/.test(await qt('[data-key=gwd-htm]')) && await qh('[data-key=gw-bg-htm]') && !(await qh('[data-key=gw-why-htm]')) && !/Не надіслано/.test(await qt('[data-key=gw-st-htm]')), await qt('[data-key=gw-htm]'));
+    ok('11. без рахунку ХТМ: поле рахунку порожнє, «Впишіть дані», кнопки ХТМ немає', /Впишіть дані/.test(await qt('[data-key=gw-st-htm]')) && (await q.inputValue('#hwa-acc-gw')) === '' && !(await qh('[data-key=gw-bg-htm]')), await qt('[data-key=gw-htm]'));
+    await q.fill('#hwa-acc-gw', '1000000061'); await q.fill('#hwa-sur-gw', 'Іванов'); await q.click('[data-key=hwa-save-gw]'); await qw(600); for (let i = 0; i < 60 && /Перевіряємо/.test(await qt('[data-key=hw-ways-gw]')); i++) await qw(250);
+    // 200-а: після «Зберегти й перевірити» — одразу вхід на сайт ХТМ (нічого не вносячи): чуже прізвище видно ДО надсилання, кнопки немає
+    ok('11. чуже прізвище: перевірка одразу — «Не впускає» і причина «ХТМ не впустив за рахунком 1000000061 з прізвищем «ІВАНОВ»», кнопки «Надіслати в ХТМ» немає', /Не впускає/.test(await qt('[data-key=hwa-st-gw]')) && /ХТМ не впустив за рахунком 1000000061 з прізвищем «ІВАНОВ»/.test(await qt('[data-key=hwa-why-gw]')) && !(await qh('[data-key=gw-bg-htm]')), await qt('[data-key=gw-htm]'));
+    await q.click('[data-key=hwa-edit-gw]'); await qw(400); await q.fill('#hwa-sur-gw', 'Тестовий'); await q.click('[data-key=hwa-save-gw]'); await qw(600); for (let i = 0; i < 60 && /Перевіряємо/.test(await qt('[data-key=hw-ways-gw]')); i++) await qw(250);
+    ok('11. «Змінити» → нове прізвище: перевірено, рядок «Рахунок 1000000061 · Тестовий · вхід за рахунком, без пароля», знову «Надіслати в ХТМ»', /Рахунок 1000000061 · Тестовий · вхід за рахунком, без пароля/.test(await qt('[data-key=gwd-htm]')) && await qh('[data-key=gw-bg-htm]') && !(await qh('[data-key=gw-why-htm]')) && !/Не надіслано/.test(await qt('[data-key=gw-st-htm]')), await qt('[data-key=gw-htm]'));
+    await q.goto(U + '#pvp-hot-main'); await qw(1500);
+    ok('11. 200-а: на екрані постачальника — ті самі дані в картці «Особовий рахунок і прізвище»: «Працює», рахунок і прізвище; «Гарячу надсилаємо входом за рахунком і прізвищем»', /Працює/.test(await qt('[data-key=hwa-st-pvp]')) && /1000000061/.test(await qt('[data-key=hwa-rows-pvp]')) && /Тестовий/.test(await qt('[data-key=hwa-rows-pvp]')) && /входом за рахунком і прізвищем/.test(await qt('[data-key=hw-use-pvp]')) && /Підключено/.test(await qt('[data-key=prefs-cab-htm]')), await qt('[data-key=prefs-cab-htm]'));
     await q.reload(); await qw(1500); await qhot(); await qw(1500);
     ok('11. …і після перезавантаження стара причина не повертається', !(await qh('[data-key=gw-why-htm]')), await qt('[data-key=gw-htm]'));
     await q.click('[data-key=gw-bg-htm]'); await qw(1500);
-    ok('11. після натискання — «Надсилаємо…» (черга, вхід за рахунком)', /Надсилаємо/.test(await qt('[data-key=gw-st-htm]')), await qt('[data-key=gw-st-htm]'));
+    ok('11. після натискання — «Надсилаємо…» і що далі (200-а: «надішлемо протягом хвилини, застосунок можна закрити»)', /Надсилаємо/.test(await qt('[data-key=gw-st-htm]')) && /протягом хвилини/.test(await qt('[data-key=gw-why-htm]')), await qt('[data-key=gw-htm]'));
     cron(); await qhot(); await qw(2500);
     const sj = await (await fetch(M + '/stand/state')).json();
     ok('11. стенд ХТМ: увійшли за рахунком (не паролем), сторінка /cabinet/hotwater шаблоном тепла — у журналі 180, «Прийнято»', (sj.hot_journal || []).some(r => r.vals[0] === '180' && r.status === 'ok') && /Прийнято/.test(await qt('[data-key=gw-st-htm]')), [sj.hot_journal, await qt('[data-key=gw-htm]')]);

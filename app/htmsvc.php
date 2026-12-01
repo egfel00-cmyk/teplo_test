@@ -647,6 +647,22 @@ final class HtmSvc {
     if (!$out) throw self::fail(422, 'hot_bad');
     return $out;
   }
+  /** 200-а (власник 01.12: «в одній квартирі — логін і пароль, в іншій — рахунок і прізвище; має бути куди ввести й те, й те»): POST /api/cab/htm/acccheck {acc, sur} —
+   *  перевірити «Вхід за особовим рахунком» ХТМ, нічого не вносячи: увійти, відкрити розділ гарячої (лише читання), вийти. Рахунок і прізвище не зберігаємо —
+   *  вони в даних квартири людини. → {ok, acc, hot: {found, open, n, closed?}} | 422 bad_acc / hot_sur | 409 acc_closed | 424 down */
+  public static function accCheck(int $uid, array $in): array {
+    self::lang($in);
+    $acc = preg_replace('/\D/', '', (string)($in['acc'] ?? '')); if (strlen($acc) < 5 || strlen($acc) > 14) throw self::fail(422, 'hot_acc');
+    $sur = self::sur((string)($in['sur'] ?? ''));
+    self::limit($uid);
+    [$cab] = self::enterAcc($uid, $acc, $sur, 'acccheck');
+    try { $hp = $cab->hot($acc, $sur); }
+    catch (CabErr $e) { self::diag(['op' => 'acccheck', 'user' => $uid, 'result' => $e->err, 'steps' => $cab->w->steps]); throw self::cabErr($e); }
+    finally { $cab->logout(); }
+    $v = ['found' => (bool)$hp['found'], 'open' => (bool)$hp['open'], 'n' => count((array)$hp['vals'])] + ($hp['closed'] ? ['closed' => true] : []);
+    self::diag(['op' => 'acccheck', 'user' => $uid, 'result' => 'ok', 'hot' => HtmCab::hotShape($hp), 'steps' => $cab->w->steps]);
+    return ['ok' => true, 'acc' => $acc, 'hot' => $v, 'at' => time()];
+  }
   /** POST /api/cab/htm/hot {acc?, rid, place, date, items: [{sn, value, name}], lang} — «Відправити у фоні» гарячої в кабінет ХТМ: у чергу, cron внесе за хвилину.
    *  Те саме (дата й цифри) вже в черзі чи прийнято — повертаємо його. */
   public static function hotQueue(int $uid, array $in): array {
