@@ -5173,7 +5173,8 @@
   }
   function camCap(x) { x = String(x || ''); return x.charAt(0).toUpperCase() + x.slice(1); }
   function camNum(v) { return String(v).replace('.', ','); }
-  /** Що видно на кадрі → {key — однакове в двох кадрах поспіль = знімаю, seen — «енергія 15,482 Гкал», meter, other — інший лічильник} або null. */
+  var CAM_LIVE = { flow: 1, power: 1, tSupply: 1, tReturn: 1 };
+  /** Що видно на кадрі → {key — що прочитали, hold — головне число (двічі з трьох кадрів = знімаю, TeploCam.agree), seen — «енергія 15,482 Гкал», meter, other — інший лічильник} або null. */
   function camParse(kind) {
     var P = window.TeploOCRParse, txt = function (res) { return (res.lines || []).map(function (l) { return [l.text].concat(l.alts || []).join(' '); }).join('\n'); };
     if (kind === 'heat') {
@@ -5186,7 +5187,9 @@
         if (!rd.length) return !ph.meterType && (res.drums || []).some(Wt.goodDrum) ? { other: 'water' } : null;
         rd.sort(function (a, b) { return ord.indexOf(a.field) - ord.indexOf(b.field); });
         var top = rd[0], mm = r.meter && r.meter.modelId ? M.byId(r.meter.modelId) : null, u = fieldUnit(top.field);
-        return { key: rd.map(function (x) { return x.field + '=' + x.value; }).join('|'), seen: fieldLabel(top.field).toLowerCase() + ' ' + camNum(top.value) + (u ? ' ' + u : ''), meter: mm && mm.id !== 'other' ? modelName(mm) : camCap(t('cam_k_heat')) };
+        // hold (205-а): живі витрата, потужність і температури міняються щокадру — для «той самий кадр двічі» лише їхні назви
+        return { key: rd.map(function (x) { return x.field + '=' + x.value; }).join('|'), hold: rd.map(function (x) { return CAM_LIVE[x.field] ? x.field : x.field + '=' + x.value; }).join('|'),
+          seen: fieldLabel(top.field).toLowerCase() + ' ' + camNum(top.value) + (u ? ' ' + u : ''), meter: mm && mm.id !== 'other' ? modelName(mm) : camCap(t('cam_k_heat')) };
       };
     }
     if (kind === 'water') return function (res) {
@@ -5211,7 +5214,8 @@
       ms.forEach(function (m) { md.keys(m).forEach(function (z) { var x = by[m.id] && by[m.id][z]; if (x) got.push({ m: m, z: z, v: k === 'gas' ? Wt.withFrac(x.v, x.frac) : String(x.v) }); }); });
       if (!got.length) return null;
       var g = got[0], multi = md.keys(g.m).length > 1 || ms.length > 1;
-      return { key: got.map(function (x) { return x.m.id + '|' + x.z + '=' + x.v; }).join(';'), seen: (multi ? ezl(g.m, g.z).toLowerCase() + ' ' : '') + camNum(g.v) + ' ' + SK[k].unit(), meter: camCap(t(k === 'gas' ? 'cam_k_gas' : 'cam_k_electric')) };
+      // hold (205-а): лише цілі — червоні (дробові) ролики газу крутяться й читаються щокадру по-різному, знімок через них не ставав ніколи
+      return { key: got.map(function (x) { return x.m.id + '|' + x.z + '=' + x.v; }).join(';'), hold: got.map(function (x) { return x.m.id + '|' + x.z + '=' + String(x.v).split(/[.,]/)[0]; }).join(';'), seen: (multi ? ezl(g.m, g.z).toLowerCase() + ' ' : '') + camNum(g.v) + ' ' + SK[k].unit(), meter: camCap(t(k === 'gas' ? 'cam_k_gas' : 'cam_k_electric')) };
     };
   }
   /** Знімки камери → у те саме поле, що й «Обрати фото» (DataTransfer; без нього — властивість files на час події): далі звичний шлях. */

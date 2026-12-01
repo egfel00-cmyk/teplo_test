@@ -77,6 +77,24 @@ const live = p => p.evaluate(() => { const v = document.querySelector('.cam-v');
   ok('світло: без помилок', !p.errs.length, p.errs);
   await b.close();
 
+  // 3б. 205-а (власник 01.12): цілі зелені й ті самі, червоні ролики щокадру різні, між ними кадр без цифр — знімок сам; тремтіння при зеленій рамці — без «нерухомо»
+  b = await launch('/tmp/cam/heat.y4m');
+  p = await page(b, 'photo');
+  const g = await p.evaluate(() => new Promise(done => {
+    const fr = ['7768,123', '7768,131', '', '7768,140', '7768,152'], seen = []; let i = 0;
+    const cam = TeploCam.open({ t: (k, v) => k + (v && v.v ? ' ' + v.v : ''), ico: () => '', kind: 'gas', max: 8,
+      engine: () => Promise.resolve(),
+      read: () => Promise.resolve({ v: fr[Math.min(i++, fr.length - 1)] }),
+      parse: r => r.v ? { key: 'g1|all=' + r.v, hold: 'g1|all=' + r.v.split(',')[0], seen: r.v + ' м³' } : null,
+      done: f => done({ n: f.length, seen, hint: document.querySelector('.cam-hint') ? document.querySelector('.cam-hint').textContent : '' }) });
+    const tk = setInterval(() => { const th = document.querySelector('.cam-th b'); seen.push(document.querySelector('.cam-hint').textContent);
+      if (th && th.textContent === '1') { clearInterval(tk); document.querySelector('.cam-done').click(); } }, 200);
+    setTimeout(() => { clearInterval(tk); const th = document.querySelector('.cam-th b'); done({ n: th ? +th.textContent : 0, seen, i, hint: 'timeout' }); cam.close(); }, 20000);
+  }));
+  ok('газ: червоні ролики щокадру різні, цілі ті самі — знято само (205-а)', g.n === 1, g);
+  ok('газ: до знімка — «перевіряю», після — «Знято»', g.seen.some(x => /cam_hold/.test(x)) && /cam_got/.test(g.seen[g.seen.length - 1] || ''), g.seen.slice(-4));
+  await b.close();
+
   // 4. Темно → «Темно — додайте світла»
   b = await launch('/tmp/cam/dark.y4m');
   p = await page(b, 'photo');

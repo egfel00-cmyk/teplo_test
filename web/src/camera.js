@@ -58,15 +58,26 @@
     o = o || {};
     if (!st) return '';
     if (st.lum < TH.dark) return o.torch && !o.torchOn ? 'dark_t' : 'dark';
-    if (st.move !== null && st.move !== undefined && st.move > TH.move) return 'move';
-    if (st.glare > TH.glare) return 'glare';
     var oc = o.ocr, fresh = !!(oc && oc.found && oc.age < 4000);
+    // цифри щойно прочитали (рамка зелена) — легке тремтіння руки не привід казати «тримайте нерухомо» (205-а)
+    if (st.move !== null && st.move !== undefined && st.move > TH.move * (fresh ? 2.5 : 1)) return 'move';
+    if (st.glare > TH.glare) return 'glare';
     if (!fresh && st.flat > TH.flat && st.sharp / (st.flat * st.flat) < TH.blur) return 'blur';
     if (oc && !fresh && oc.age < 6000) {
       if (oc.digitH > 0 && oc.digitH < TH.far) return 'far';
       if (!oc.lines) return 'aim';
     }
     return '';
+  }
+
+  /** 205-а (власник 01.12: «показав правильні зелені цифри, а все одно „тримайте рівно — перевіряю“, і нічого не відбувається»):
+   *  знімаємо, коли головне число (hold — без дробових роликів, живих витрати й температур) двічі з останніх трьох прочитаних кадрів.
+   *  Було: увесь key двох кадрів поспіль — дробові ролики газу/води й живі поля тепла мінялись щокадру, і кадр не знімався ніколи.
+   *  hist — попередні hold (найновіший останнім, '' — кадр без цифр), h — щойно прочитаний. */
+  function agree(hist, h) {
+    if (!h) return false;
+    var n = 0; (hist || []).slice(-2).forEach(function (x) { if (x === h) n++; });
+    return n >= 1;
   }
 
   function supported() {
@@ -82,7 +93,7 @@
    */
   function open(o) {
     var doc = document, t = o.t, max = o.max || 8, kind = o.kind || 'heat';
-    var st = { shots: [], keys: {}, last: '', seen: null, seenAt: 0, ocr: null, eng: 0, pct: 0, busy: false, closed: false, prev: null,
+    var st = { shots: [], keys: {}, hist: [], seen: null, seenAt: 0, ocr: null, eng: 0, pct: 0, busy: false, closed: false, prev: null,
       code: '', pend: '', pendN: 0, frames: 0, auto: 0, t0: Date.now(), torch: false, torchOn: false, msg: '', msgUntil: 0, stream: null, track: null, err: '', rms: 0, rmax: 0 };
     var prevFocus = doc.activeElement, ov = doc.createElement('div');
     ov.className = 'cam'; ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', t('cam_btn'));
@@ -102,6 +113,7 @@
     var ac = doc.createElement('canvas'), ag = ac.getContext('2d', { willReadFrequently: true }), tick = null, tm = null, thUrl = '';
     ov.querySelector('.cam-shot').focus();
 
+    var hold = function (p) { return (p && (p.hold || p.key)) || ''; };
     var ready = function () { return !st.closed && v.readyState >= 2 && v.videoWidth > 0; };
     var setText = function (el, s) { if (el.textContent !== s) el.textContent = s; };
     var say = function (key, vars, ms) { st.msg = t(key, vars); st.msgUntil = Date.now() + (ms || 3500); show(); };
@@ -128,7 +140,7 @@
       else if (st.code) s = t('cam_' + st.code);
       else if (st.eng === 0 && ready()) s = t('cam_load', { p: st.pct });
       else if (st.eng < 0) s = t('cam_noocr');
-      else if (st.seen && st.seen.key && now - st.seenAt < 4000) s = st.keys[st.seen.key] ? t(kind === 'heat' ? 'cam_same_heat' : 'cam_same') : t('cam_hold');
+      else if (st.seen && st.seen.key && now - st.seenAt < 4000) s = st.keys[hold(st.seen)] ? t(kind === 'heat' ? 'cam_same_heat' : 'cam_same') : t('cam_hold');
       else s = ready() ? t('cam_aim_' + kind) : t('cam_start');
       setText(hintEl, s);
       var sn = '', fresh = st.seen && now - st.seenAt < 5000;
@@ -159,7 +171,7 @@
       var n = st.shots.length + 1, name = 'camera-' + new Date().toISOString().replace(/\D/g, '').slice(0, 14) + '-' + n + '.jpg', f;
       try { f = new File([blob], name, { type: 'image/jpeg', lastModified: Date.now() }); } catch (e) { f = blob; try { f.name = name; f.lastModified = Date.now(); } catch (e2) { /* без імені */ } }
       st.shots.push(f); if (auto) st.auto++;
-      if (p && p.key) st.keys[p.key] = 1;
+      if (p && p.key) st.keys[hold(p)] = 1;
       if (thUrl) URL.revokeObjectURL(thUrl); thUrl = URL.createObjectURL(blob);
       thEl.style.backgroundImage = 'url("' + thUrl + '")'; thEl.innerHTML = '<b>' + st.shots.length + '</b>'; thEl.classList.add('on');
       doneEl.disabled = false; doneEl.textContent = t('cam_done_n', { n: st.shots.length }); doneEl.setAttribute('aria-label', t('cam_done') + '. ' + t('cam_n', { n: st.shots.length }));
@@ -170,7 +182,9 @@
 
     function read() {
       if (st.closed) return;
-      var s = st.stat, wait = st.eng !== 1 || st.busy || !ready() || !s || s.lum < 25 || (s.move !== null && s.move > TH.move);
+      // рамка зелена — читаємо й при легкому тремтінні (205-а: інакше кадри стояли, поки рука не завмре зовсім)
+      var mvMax = st.seen && st.seen.key && Date.now() - st.seenAt < 5000 ? TH.move * 2.5 : TH.move;
+      var s = st.stat, wait = st.eng !== 1 || st.busy || !ready() || !s || s.lum < 25 || (s.move !== null && s.move > mvMax);
       if (wait) { tm = setTimeout(read, 400); return; }
       st.busy = true;
       var r0 = Date.now();
@@ -181,8 +195,9 @@
           var p = null; try { p = o.parse(res || {}); } catch (e) { p = null; }
           st.ocr = { at: Date.now(), lines: ((res && res.lines) || []).length, digitH: digitH(res), found: !!(p && (p.key || p.other)) };
           if (p && (p.key || p.other)) { st.seen = p; st.seenAt = Date.now(); }
-          if (p && p.key && p.key === st.last && !st.keys[p.key]) add(blob, p, true);
-          st.last = (p && p.key) || '';
+          var h = p && p.key ? hold(p) : '';
+          if (h && !st.keys[h] && agree(st.hist, h)) add(blob, p, true);
+          st.hist.push(h); if (st.hist.length > 3) st.hist.shift();
           show();
         });
       }).catch(function () { /* кадр не прочитався — наступний */ }).then(function () {
@@ -272,6 +287,6 @@
     return { close: finish };
   }
 
-  var api = { mapRect: mapRect, stats: stats, hint: hint, digitH: digitH, supported: supported, open: open, TH: TH };
+  var api = { mapRect: mapRect, stats: stats, hint: hint, digitH: digitH, agree: agree, supported: supported, open: open, TH: TH };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TeploCam = api;
 })(typeof window !== 'undefined' ? window : this);
