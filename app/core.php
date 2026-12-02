@@ -260,6 +260,7 @@ final class Db {
     // звідки заходять (120-а): країна, регіон і місто з заголовків Cloudflare (CF-IPCountry; місто й регіон — «Add visitor location headers»), без IP
     // відповідь на відгук (121-а): текст, коли, куди (tg / mail), реакція людини з картки (ok / more)
     self::addColumn('feedback', 'reply', 'TEXT NULL'); self::addColumn('feedback', 'reply_at', 'VARCHAR(25) NULL'); self::addColumn('feedback', 'reply_via', 'VARCHAR(8) NULL'); self::addColumn('feedback', 'reply_ack', 'VARCHAR(8) NULL');
+    self::addColumn('feedback', 'reply_seen', 'VARCHAR(25) NULL');   // 206-а: відповідь на сайті (у людини ні Telegram, ні e-mail) — коли прочитала
     // 192-а: код входу через бота — 6 цифр (старий `code` CHAR(4)); його можна надіслати боту руками, коли посилання не відкрило Telegram
     self::addColumn('tg_logins', 'code6', 'VARCHAR(8) NULL');
     self::addColumn('visits', 'cc', 'CHAR(2) NULL'); self::addColumn('visits', 'region', 'VARCHAR(64) NULL'); self::addColumn('visits', 'city', 'VARCHAR(80) NULL');

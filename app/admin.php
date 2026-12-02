@@ -74,9 +74,23 @@ HTML;
         catch (Throwable $e) { $via = ''; }
       }
     }
-    if ($via === '') throw new HttpError(409, 'no_channel', ['human' => 'Ответить нечем: у человека нет Telegram с ботом и e-mail (или почта не настроена).']);
-    Db::q("UPDATE feedback SET reply = ?, reply_at = ?, reply_via = ?, reply_ack = NULL, status = 'done' WHERE id = ?", [$text, Http::iso(), $via, (int)$f['id']]);
+    // 206-а (Світлана #56: «Куди надійде відповідь?» — ні Telegram, ні e-mail): у людини з акаунтом відповідь чекає на головній сайту
+    if ($via === '' && $f['user_id']) $via = 'site';
+    if ($via === '') throw new HttpError(409, 'no_channel', ['human' => 'Ответить нечем: человек писал без входа и не оставил e-mail (или почта не настроена).']);
+    Db::q("UPDATE feedback SET reply = ?, reply_at = ?, reply_via = ?, reply_ack = NULL, reply_seen = NULL, status = 'done' WHERE id = ?", [$text, Http::iso(), $via, (int)$f['id']]);
     return ['ok' => true, 'via' => $via];
+  }
+
+  /** Відповіді, що чекають людину на сайті (206-а): лише reply_via = site, ще не прочитані. */
+  public static function siteReplies(int $uid): array {
+    try { $rows = Db::q("SELECT id, text, reply, reply_at FROM feedback WHERE user_id = ? AND reply_via = 'site' AND reply IS NOT NULL AND reply_seen IS NULL ORDER BY id DESC LIMIT 3", [$uid])->fetchAll(); }
+    catch (Throwable $e) { return []; }
+    return array_map(fn($r) => ['id' => (int)$r['id'], 'q' => self::cut((string)$r['text'], 160), 'a' => (string)$r['reply'], 'at' => (string)$r['reply_at']], $rows);
+  }
+  /** POST /api/feedback/seen {id} — людина прочитала відповідь на сайті. */
+  public static function seen(array $user, array $in): array {
+    Db::q('UPDATE feedback SET reply_seen = ? WHERE id = ? AND user_id = ? AND reply_seen IS NULL', [Http::iso(), (int)($in['id'] ?? 0), (int)$user['id']]);
+    return ['ok' => true];
   }
 
   /** Дотик картки відповіді: ok / more → реакція в /admin, картка показує подяку чи «напишіть ще». */

@@ -542,6 +542,7 @@ final class Api {
       case 'POST /api/push/off': if (!$user) throw new HttpError(401, 'unauthorized'); return Push::forget((int)$user['id'], $in);
       case 'POST /api/docs/delete': if (!$user) throw new HttpError(401, 'unauthorized'); return Docs::delete((int)$user['id'], (string)($in['id'] ?? ''));
       case 'POST /api/feedback': return Feedback::create($user, $in, $r, $ip);
+      case 'POST /api/feedback/seen': if (!$user) throw new HttpError(401, 'unauthorized'); return Feedback::seen($user, $in);
       case 'POST /api/visit': return Visits::hit($user, $in, $r, $ip);
       case 'POST /api/events': return Journal::push($user, $in, $r, $ip);   // журнал действий (app/journal.php)
       case 'POST /api/consent': return Consent::record($user, $in, $ip);   // выбор в баннере cookie (app/visits.php)
@@ -583,7 +584,7 @@ final class Api {
     return ['id' => (int)$u['id'], 'email' => $u['email'], 'name' => $u['name'], 'hasPassword' => !empty($u['password_hash']),
       'telegram' => $tg ? ['id' => $tg['external_id'], 'username' => $tg['username']] : null,
       'apple' => $ap ? ['email' => $ap['username']] : null,
-      'botStart' => $tg ? Telegram::needStart((int)$u['id']) : null];
+      'botStart' => $tg ? Telegram::needStart((int)$u['id']) : null, 'fbReplies' => Feedback::siteReplies((int)$u['id'])];
   }
   private static function sessionUser(Req $r): ?array {
     // cookie першою; не діє (стара, видалена) — заголовок X-Session (192-а: вхід через бота дає і те, і те — стара cookie не має перекривати новий вхід)

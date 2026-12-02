@@ -2978,6 +2978,14 @@ $a = BotWidget::query(['id' => 'fq1', 'data' => 'more', 'from' => ['id' => 9101]
 $fr = Db::one('SELECT status, reply_ack FROM feedback WHERE id = ?', [$fid]);
 ok('«Ще питання» — у картці «напишіть ще», в /admin реакція і відгук знову «новий»', ($ad['r'] ?? '') === 'more' && $fr['reply_ack'] === 'more' && $fr['status'] === 'new', [$ad, $fr]);
 ok('відповісти не-адміну не можна', $cb->req('POST', '/api/admin/feedback/reply', ['id' => $fid, 'text' => 'х'])->status === 403 || $cb->req('POST', '/api/admin/feedback/reply', ['id' => $fid, 'text' => 'хх'])->status === 401);
+// 206-а (Світлана #56): ні Telegram, ні e-mail — відповідь чекає на головній сайту, «Зрозуміло» прибирає
+Db::q('INSERT INTO users (email, name, created_at) VALUES (NULL, ?, ?)', ['Svitlana', Http::iso()]); $su = (int)Db::id();
+Db::q("INSERT INTO feedback (user_id, text, lang, status, created_at) VALUES (?, 'Що треба вписати в рядку ID у Водоканалі', 'uk', 'new', ?)", [$su, Http::iso()]); $sfid = (int)Db::id();
+$r = $boss->req('POST', '/api/admin/feedback/reply', ['id' => $sfid, 'text' => 'Лише для Харківводоканалу — поза Харковом залиште порожнім.']); $sr = Feedback::siteReplies($su);
+ok('206-а: без Telegram і e-mail відповідь → «на сайті», у /api/me → fbReplies', $r->status === 200 && ($r->body['via'] ?? '') === 'site' && count($sr) === 1 && $sr[0]['id'] === $sfid && str_contains($sr[0]['q'], 'ID у Водоканалі'), [$r->body, $sr]);
+Feedback::seen(['id' => $su], ['id' => $sfid]); Feedback::seen(['id' => $su + 999], ['id' => $sfid]);
+ok('206-а: «Зрозуміло» — відповідь прочитана й зникає з головної; чужий seen нічого не міняє', Feedback::siteReplies($su) === [] && Db::one('SELECT reply_seen FROM feedback WHERE id = ?', [$sfid])['reply_seen'] !== null);
+ok('206-а: POST /api/feedback/seen без входу → 401', $anon->req('POST', '/api/feedback/seen', ['id' => $sfid])->status === 401);
 BotWidget::$off = true;
 
 // 106-а: лендинг «Передати у фоні» — стрічка LP_AUTO (app.js) знає всіх ботів LocalBot + htm, vk; /api/config → auto — лише готові (e-mail — без пошти ні)

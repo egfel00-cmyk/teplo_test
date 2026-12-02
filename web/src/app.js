@@ -1819,6 +1819,16 @@
       '<div class="row-actions" style="margin-top:8px"><button class="btn" data-act="bot-start" data-key="home-bot-start-go">' + esc(t('bs_go', { b: b.bot })) + '</button>' +
       '<button type="button" class="linkbtn" data-act="bot-start-later" data-key="home-bot-start-later">' + esc(t('save_prompt_later')) + '</button></div></div></div>';
   }
+  /** 206-а: відповідь на відгук, коли в людини ні Telegram, ні e-mail — на головній, доки не натисне «Зрозуміло». */
+  function fbReplyBanner() {
+    var a = Y().account, rs = a && a.fbReplies; if (!rs || !rs.length) return '';
+    return rs.map(function (r) {
+      return '<div class="banner" role="status" data-key="home-fb-reply">' + ico('chat', 22) + '<div><p><b>' + esc(t('fbr_title')) + '</b></p>' +
+        '<p class="small muted">' + esc(t('fbr_q', { q: r.q })) + '</p><p style="white-space:pre-wrap">' + esc(r.a) + '</p>' +
+        '<div class="row-actions" style="margin-top:8px"><button class="btn" data-act="fbr-ok" data-id="' + r.id + '" data-key="home-fb-reply-ok">' + esc(t('fbr_ok')) + '</button>' +
+        '<button type="button" class="linkbtn" data-act="fb-open" data-key="home-fb-reply-more">' + esc(t('fbr_more')) + '</button></div></div></div>';
+    }).join('');
+  }
   function botStartGo() {
     var y = Y(), b = y.account && y.account.botStart; if (!b) return;
     var url = 'https://t.me/' + encodeURIComponent(b.bot) + '?start=remind', tw = window.Telegram && window.Telegram.WebApp;
@@ -2003,6 +2013,7 @@
     var html = '<h1 class="sr">' + esc(t('nav_home')) + (place() && place().name ? ' — ' + esc(place().name) : '') + '</h1>';
     html += saveBox('home');   // 190-я: «Збережіть дані» — одразу після першого налаштування, явно (була тиха плашка лише після показань)
     html += botStartBanner();
+    html += fbReplyBanner();
     loadInbox();
     if (INBOX.items && INBOX.items.length) html += '<div class="banner" data-key="home-inbox">' + ico('camera', 22) + '<div><p><b>' + esc(t('ib_title', { n: INBOX.items.length })) + '</b></p><p>' + esc(t('ib_sub')) + '</p><p><button class="btn" data-act="inbox-run" data-key="home-inbox-run">' + esc(t('ib_run')) + '</button></p></div></div>';
     var draft = S.draft && (Object.keys(S.draft.values || {}).length || S.draft.step > 0);
@@ -4812,7 +4823,7 @@
       '<div class="field"><label for="mbn-' + m.id + '">' + esc(t('wm_name')) + '</label><div class="ctl"><input id="mbn-' + m.id + '" data-wm="' + m.id + '" data-wf="name" maxlength="40" value="' + esc(m.name || '') + '" placeholder="' + esc(t('wm_name_ph')) + '"></div></div>' +
       '<div class="field"><label for="mbsn-' + m.id + '">' + esc(t('wm_serial')) + '</label><div class="ctl"><input id="mbsn-' + m.id + '" class="num" autocomplete="off" data-wm="' + m.id + '" data-wf="serial" value="' + esc(m.serial || '') + '">' + ctlCopy('mbsn-' + m.id) + '</div></div>' +
       '<div class="field"><label for="mbv-' + m.id + '">' + esc(t('mv_date')) + '</label><div class="ctl"><input id="mbv-' + m.id + '" type="date" data-wm="' + m.id + '" data-wf="verifiedUntil" value="' + esc(m.verifiedUntil || '') + '"></div></div>' +
-      (onlyMeter ? '' : wvkField(m, t('wm_vkid'))) + '</div>' + (onlyMeter ? '' : wcabRow(m));
+      (onlyMeter || !vkIdOn(m) ? '' : wvkField(m, t('wm_vkid'))) + '</div>' + (onlyMeter ? '' : wcabRow(m));
   }
   /** Лічильники сайту Водоканалу, які вже бачили: «Показати лічильники Водоканалу» чи остання черга з ними. */
   // 189-а (власник 25.11: «откуда в дропдауне моей квартиры номера счётчиков другой квартиры? баг грубый»): VKC.check лишався від іншої квартири (перевірку робили
@@ -4845,7 +4856,9 @@
     return h + '<div class="help">' + esc(t('wcab_h')) + '</div></div>';
   }
   /** Код водоміра в боті Водоканалу — номер у постачальника (на екрані квартири — у «Постачальники, тарифи й рахунки»). */
-  function wvkField(m, lbl) { return '<div class="field"><label for="mbi-' + m.id + '">' + esc(lbl) + '</label><div class="ctl"><input id="mbi-' + m.id + '" class="num" inputmode="numeric" autocomplete="off" data-wm="' + m.id + '" data-wf="vkId" value="' + esc(m.vkId || '') + '">' + ctlCopy('mbi-' + m.id) + '</div></div>'; }
+  function wvkField(m, lbl) { return '<div class="field"><label for="mbi-' + m.id + '">' + esc(lbl) + '</label><div class="ctl"><input id="mbi-' + m.id + '" class="num" inputmode="numeric" autocomplete="off" data-wm="' + m.id + '" data-wf="vkId" value="' + esc(m.vkId || '') + '">' + ctlCopy('mbi-' + m.id) + '</div><div class="help">' + esc(t('wm_vkid_h')) + '</div></div>'; }
+  /** 206-а (Світлана #56: «що вписати в ID у Водоканалі?»): поле — лише для бота Харківводоканалу; поза Харковом його не показуємо (вже вписаний — лишаємо). */
+  function vkIdOn(m) { if (m && m.vkId) return true; if (myProv('cold')) return false; var w = prvOf('water'); return !w || w.via === 'hvk'; }
   /** Налаштування теплолічильника в блоці: модель (змінити — вибір моделі), повірка. */
   function heatMeterFields(m, onlyMeter) {
     var hm = S.meter || {};
@@ -9418,7 +9431,7 @@
     var vkTop = hcOn() && !myProv('cold') && (!prvOf('water') || prvOf('water').via === 'hvk'), htmTop = hcOn() && hotIsHtm(p) && !myProv('hot');
     if (k === 'heat') b = '<div class="grid2">' + (hcOn() && heatHtm() && hcConnP(p) && hcAcc({ place: p.id }) ? '' : hmAccField()) + fld('p-abon', esc(t('p_abon_l')), 'inputmode="decimal"', bill().abon.toFixed(2).replace('.', ',')) + mzkField() + '</div>';
     if (k === 'hot') b = myProv('hot') && !hotInh(p) || htmTop ? '' : waccFields('ph', wcfg(), false, 'hot');   // 176-я: рахунок за гарячу — окремо
-    if (k === 'water') b = (vkTop ? '' : waccForm()) + '<div class="grid2">' + ms.map(function (m) { return wvkField(m, ms.length > 1 ? t('wm_vkid_for', { m: wname(m) }) : t('wm_vkid')); }).join('') + '</div>';
+    if (k === 'water') { var vks = ms.filter(vkIdOn); b = (vkTop ? '' : waccForm()) + (vks.length ? '<div class="grid2">' + vks.map(function (m) { return wvkField(m, ms.length > 1 ? t('wm_vkid_for', { m: wname(m) }) : t('wm_vkid')); }).join('') + '</div>' : ''); }
     if (k === 'elec' || k === 'gas') { var sm = smeters(k); b = sm.map(function (m) { return (sm.length > 1 ? '<p class="small muted pv-mname">' + esc(ename(m)) + '</p>' : '') + '<div class="grid2">' + sprovFields(k, m) + '</div>'; }).join('') + sheatRow(k); }
     return b ? '<div class="prov-bills" data-key="pv-bills-' + k + '"><p class="prov-bills-t">' + esc(t('pv_bills_t')) + '</p>' + b + '</div>' : '';
   }
@@ -12541,6 +12554,9 @@
       case 'rp-undo': rpUndo(); break;
       case 'bot-start': botStartGo(); break;
       case 'bot-start-later': S.botStartLater = Date.now(); persist(); render(true); break;
+      case 'fbr-ok': (function () { var a = Y().account, id = +el.getAttribute('data-id'), api = window.TeploSync && window.TeploSync.api;
+        if (a && a.fbReplies) a.fbReplies = a.fbReplies.filter(function (r) { return r.id !== id; });
+        if (api) api('POST', '/feedback/seen', { id: id }); render(true); })(); break;
       case 'wipe-no': document.getElementById('wipe-confirm').innerHTML = ''; break;
       case 'wipe-yes': { if (hcOn() && HC.st && HC.st.connected) { Y().api('POST', '/cab/forget', { prov: 'htm' }).catch(function () {}); HC.st = null; HC.at = 0; }   // «стерти все» — і пароль кабінету ХТМ
         var now = Date.now(); S = defaults(); S.lang = browserLang(); S.wipedAt = now; ensurePlaces(); phReset(); FB.open = false; save(); toast(t('p_wiped')); go('welcome'); break; }
