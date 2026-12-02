@@ -1,0 +1,37 @@
+== ocr-1.webp
+2026-12-02 10:14:09.939 Df Peredai[9036:7724] (Foundation) [peredai] OCR test fast=false: 3 lines, 5707 ms, 720x411, langs (
+2026-12-02 10:14:09.939 Df Peredai[9036:7724] (Foundation) [peredai] OCR line: Heat meter | 1 | 94,329 166x34 |
+2026-12-02 10:14:09.940 Df Peredai[9036:7724] (Foundation) [peredai] OCR line: 17913 | 1 | 298,98 248x94 |
+2026-12-02 10:14:09.940 Df Peredai[9036:7724] (Foundation) [peredai] OCR line: G call | 1 | 558,207 124x46 |
+2026-12-02 10:14:10.860 Df Peredai[9036:7724] (Foundation) [peredai] OCR test fast=true: 3 lines, 920 ms, 720x411, langs (
+2026-12-02 10:14:10.860 Df Peredai[9036:7724] (Foundation) [peredai] OCR line: Heat meter | 1 | 94,329 166x34 |
+2026-12-02 10:14:10.861 Df Peredai[9036:7724] (Foundation) [peredai] OCR line: 17913 | 1 | 298,98 248x94 |
+2026-12-02 10:14:10.861 Df Peredai[9036:7724] (Foundation) [peredai] OCR line: G call | 1 | 558,207 124x46 |
+== ocr-2.jpg
+2026-12-02 10:14:25.665 Df Peredai[9838:7f47] (Foundation) [peredai] OCR test fast=false: 3 lines, 2839 ms, 769x1000, langs (
+2026-12-02 10:14:25.666 Df Peredai[9838:7f47] (Foundation) [peredai] OCR line: SHARKY 774 | 1 | 192,234 166x24 |
+2026-12-02 10:14:25.666 Df Peredai[9838:7f47] (Foundation) [peredai] OCR line: 00015.482 | 1 | 332,360 212x40 |
+2026-12-02 10:14:25.666 Df Peredai[9838:7f47] (Foundation) [peredai] OCR line: Gcal | 1 | 525,428 56x20 |
+2026-12-02 10:14:27.792 Df Peredai[9838:7f47] (Foundation) [peredai] OCR test fast=true: 3 lines, 2124 ms, 769x1000, langs (
+2026-12-02 10:14:27.792 Df Peredai[9838:7f47] (Foundation) [peredai] OCR line: SHARKY 774 | 1 | 192,234 166x24 |
+2026-12-02 10:14:27.793 Df Peredai[9838:7f47] (Foundation) [peredai] OCR line: 00015.482 | 1 | 332,360 212x40 |
+2026-12-02 10:14:27.793 Df Peredai[9838:7f47] (Foundation) [peredai] OCR line: Gcal | 1 | 525,428 56x20 |
+== ocr-3.jpg
+2026-12-02 10:14:46.660 Df Peredai[10544:8707] (Foundation) [peredai] OCR test fast=false: 8 lines, 3048 ms, 750x1000, langs (
+2026-12-02 10:14:46.660 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: NOVATOR | 1 | 282,320 184x32 |
+2026-12-02 10:14:46.660 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: ЛК-15Г | 0.5 | 330,360 90x20 |
+2026-12-02 10:14:46.661 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: Qn 1,5 m/h R80-H | 0.5 | 292,388 164x18 |
+2026-12-02 10:14:46.661 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: m3 | 0.5 | 212,436 38x22 |
+2026-12-02 10:14:46.661 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: 00502347 | 0.3 | 254,421 263x50 |
+2026-12-02 10:14:46.661 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: x0,0001 | 0.5 | 416,636 66x18 |
+2026-12-02 10:14:46.662 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: Nº 20123456 | 0.5 | 312,660 124x18 |
+2026-12-02 10:14:46.662 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: 2019 1 МРа ДСТУ | 0.5 | 288,686 168x20 |
+2026-12-02 10:14:48.841 Df Peredai[10544:8707] (Foundation) [peredai] OCR test fast=true: 8 lines, 2178 ms, 750x1000, langs (
+2026-12-02 10:14:48.841 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: NOVATOR | 1 | 282,320 184x32 |
+2026-12-02 10:14:48.841 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: ЛК-15Г | 0.5 | 330,360 90x20 |
+2026-12-02 10:14:48.842 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: Qn 1,5 m/h R80-H | 0.5 | 292,388 164x18 |
+2026-12-02 10:14:48.842 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: m3 | 0.5 | 212,436 38x22 |
+2026-12-02 10:14:48.842 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: 00502347 | 0.3 | 254,421 263x50 |
+2026-12-02 10:14:48.842 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: x0,0001 | 0.5 | 416,636 66x18 |
+2026-12-02 10:14:48.842 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: Nº 20123456 | 0.5 | 312,660 124x18 |
+2026-12-02 10:14:48.842 Df Peredai[10544:8707] (Foundation) [peredai] OCR line: 2019 1 МРа ДСТУ | 0.5 | 288,686 168x20 |
