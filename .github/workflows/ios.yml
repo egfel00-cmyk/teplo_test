@@ -10,6 +10,15 @@ on:
     branches: [main]
     paths: ['apps/ios/**', '.github/workflows/ios.yml']
   workflow_dispatch:
+    inputs:
+      only_testflight:
+        description: 'Лише TestFlight (без перевірочної збірки й скрінів) — менше маків у черзі'
+        type: boolean
+        default: true
+      runner:
+        description: 'Мак для TestFlight: macos-15 (arm64) або macos-15-intel — коли arm64 у черзі'
+        type: string
+        default: macos-15
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -17,6 +26,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.only_testflight }}
     runs-on: macos-15
     timeout-minutes: 40
     steps:
@@ -50,6 +60,7 @@ jobs:
   # 154-а: скрини застосунку в симуляторі (світла й темна тема, кілька маршрутів) — у гілку ci-shots, щоб сесія без Mac бачила, як він виглядає.
   shots:
     needs: build
+    if: ${{ github.event_name != 'workflow_dispatch' || !inputs.only_testflight }}
     runs-on: macos-15
     timeout-minutes: 40
     permissions:
@@ -144,9 +155,11 @@ jobs:
 
   testflight:
     needs: build
+    # 207-а: ручний запуск — одразу TestFlight (build пропущено); з push — лише після успішного build
+    if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     # 207-а: Team ID не секрет (є в підписі будь-якої збірки) — BQC9C26XN3 за замовчуванням; змінна APPLE_TEAM_ID лише перебиває його.
     # Без секретів ASC_* крок «Keys present?» пропускає решту за секунди.
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 60
     env:
       HAS_KEY: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
