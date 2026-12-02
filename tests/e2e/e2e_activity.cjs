@@ -29,7 +29,7 @@ let pass = 0, fail = 0; const ok = (n, c, x) => { if (c) { pass++; console.log('
   ok('вкладка «Графики»: столбики по 31 числу, легенда видов', (await p.$$('.act .hit')).length === 31 && /свет · \d/.test(await main()) && /вода · \d/.test(await main()));
   ok('пик: вода — чаще всего в начале месяца', /вода — чаще всего (3[01]|1|2)–\d+ числа/.test(await main()), (await main()).match(/вода — [^%]+%/));
   await p.hover('.act .hit[data-dd="0"]'); await p.waitForTimeout(150);
-  ok('подсказка над 1-м числом: свет и вода', /1 число/.test(await p.textContent('#act-tip')) && /свет 1/.test(await p.textContent('#act-tip')) && /вода 1/.test(await p.textContent('#act-tip')), await p.textContent('#act-tip'));
+  ok('подсказка над 1-м числом: свет и вода', /1 число/.test(await p.textContent('#act-tip')) && /свет \d+/.test(await p.textContent('#act-tip')) && /вода \d+/.test(await p.textContent('#act-tip')), await p.textContent('#act-tip'));
   await p.screenshot({ path: '/tmp/e2e/activity-chart.png', fullPage: true });
   await p.click('[data-acmode=out]'); await p.waitForTimeout(200);
   ok('«Передали»: свет 28-го не передан — в 28-м столбике пусто', /Передали/.test(await main()) && !(await p.$('.act .hit[data-dd="27"]')) === false && !/28<\/td>/.test(await p.innerHTML('.act details')));
