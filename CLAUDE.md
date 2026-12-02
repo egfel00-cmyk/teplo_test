@@ -826,6 +826,11 @@
 - Universal links (`/.well-known/apple-app-site-association`) — путь с точкой закрыт Caddy → нужна правка сервера владельцем.
 - **Вход через Apple** (App Store 4.8): кнопка только в приложении (`APP`); натив — `AppleSignIn.swift`, сервер — `app/apple.php` + `POST /api/auth/apple`; e2e `e2e_apple`.
   **«Видалити акаунт»** (5.1.1(v)) — `POST /api/account/delete` (`Api::deleteAccount`: все таблицы по user_id + файлы); новая таблица с user_id — дописать туда. e2e `e2e_acctdel`.
+- **Apple (207-а, 02.12.2026 — програму активовано)**: Team ID BQC9C26XN3 (Individual), App ID `ua.com.peredai.app` (App Groups, iCloud/CloudKit, Push, Sign in with Apple,
+  Associated Domains) і `ua.com.peredai.app.widgets` (App Groups), група `group.ua.com.peredai`, iCloud `iCloud.ua.com.peredai`. App Store Connect — «передай: показання лічильників»
+  (Apple ID 6841874937, uk, SKU peredai); ключ API команди «GitHub» (Адміністратор, Key ID QTJ2T4MC6G) → секрети ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8 у teplo_test (.p8 — лише в
+  секреті й у власника). TestFlight — внутрішня група «Свої» з автопоширенням (власник). Збірка — `gh workflow run ios.yml` або пуш у `apps/ios/**`; номер збірки = run_number.
+  Нова можливість у entitlements — спершу увімкнути її в App ID (developer.apple.com → Identifiers), інакше автопідпис упаде. Окремі історії платформ — пам'ять peredai-ios / -telegram / -android.
 - **Посмотреть приложение без Mac**: CI job `shots` → ветка `ci-shots` (PNG + log.txt): `git fetch --depth=1 origin ci-shots && git archive FETCH_HEAD | tar -x -C /tmp/shots`.
   Экран — через `-PeredaiRoute <маршрут>`, данные — `-PeredaiDemo <json>` (только DEBUG). Live Activity видна лишь вне приложения (скрин после запуска «Параметров»).
 - Пуш в `apps/ios/**` отменяет идущий прогон (concurrency) — не пушить мелочи подряд, пока ждёшь скрины.
