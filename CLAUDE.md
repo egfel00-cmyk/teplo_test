@@ -830,6 +830,9 @@
   Associated Domains) і `ua.com.peredai.app.widgets` (App Groups), група `group.ua.com.peredai`, iCloud `iCloud.ua.com.peredai`. App Store Connect — «передай: показання лічильників»
   (Apple ID 6841874937, uk, SKU peredai); ключ API команди «GitHub» (Адміністратор, Key ID QTJ2T4MC6G) → секрети ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_P8 у teplo_test (.p8 — лише в
   секреті й у власника). TestFlight — внутрішня група «Свої» з автопоширенням (власник). Збірка — `gh workflow run ios.yml` або пуш у `apps/ios/**`; номер збірки = run_number.
+  **Перша збірка в TestFlight — 33 (02.12)**: arm64-маки GitHub тоді не брали задання («not acquired by Runner… after multiple attempts», pokabot паралельно теж збирав iOS) —
+  ручний запуск `gh workflow run ios.yml -f only_testflight=true -f runner=macos-15-intel` (лише TestFlight, без build/shots). Секрет ASC_KEY_P8 — будь-який вигляд (PEM, тіло, base64): крок нормалізує.
+  Попередження Apple: з квітня 2027 — iOS 27 SDK (Xcode 27).
   Нова можливість у entitlements — спершу увімкнути її в App ID (developer.apple.com → Identifiers), інакше автопідпис упаде. Окремі історії платформ — пам'ять peredai-ios / -telegram / -android.
 - **Посмотреть приложение без Mac**: CI job `shots` → ветка `ci-shots` (PNG + log.txt): `git fetch --depth=1 origin ci-shots && git archive FETCH_HEAD | tar -x -C /tmp/shots`.
   Экран — через `-PeredaiRoute <маршрут>`, данные — `-PeredaiDemo <json>` (только DEBUG). Live Activity видна лишь вне приложения (скрин после запуска «Параметров»).
