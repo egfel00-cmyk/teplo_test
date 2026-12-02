@@ -37,6 +37,15 @@ tr.click { cursor: pointer; } tr.click:hover td { background: #F4F7F5; }
 .p-ok { background: var(--oks); color: var(--ok); } .p-warn { background: var(--warns); color: var(--warn); } .p-bad { background: var(--bads); color: var(--bad); } .p-info { background: var(--infos); color: var(--info); }
 .btn { font: 600 14px/1 var(--font); border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); padding: 8px 12px; border-radius: 10px; cursor: pointer; }
 .btn:hover { border-color: var(--ink); }
+/* 206-а: «Передача» в «Пользователях» і графіки «Когда передают / кто возвращается» */
+.tx { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; } .tx .pill { white-space: nowrap; } .p-none { background: #EEF1EF; color: var(--ink2); }
+.act { --k-elec: #6a4ce2; --k-water: #00b894; --k-gas: #f2a600; --k-heat: #ec4647; }
+.act .lg { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 4px 0 10px; font-size: 13px; color: var(--ink); } .act .lg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.act .chart { position: relative; } .act svg { display: block; width: 100%; height: auto; min-width: 620px; } .act .ax { font: 400 11px var(--font); fill: var(--ink2); } .act .grid { stroke: var(--line); stroke-width: 1; }
+.act .hit { fill: transparent; cursor: default; } .act .hit:hover, .act .hit.on { fill: rgba(23,33,30,.05); }
+.act .tip { position: absolute; pointer-events: none; background: var(--ink); color: #fff; font-size: 13px; line-height: 1.4; padding: 8px 10px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, 0); display: none; z-index: 3; }
+.act .tip i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+.act .peaks { margin: 10px 0 0; padding: 0; list-style: none; font-size: 14px; } .act .peaks li { margin: 3px 0; } .act .peaks i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 8px; }
 input[type=search] { font: 400 15px var(--font); padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 10px; width: min(420px, 100%); }
 .gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
 .ph { background: var(--surface); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
@@ -87,6 +96,15 @@ pre.state { font: 12px/1.4 var(--mono); background: #F4F7F5; padding: 10px; bord
     var st = l.own ? 'для себя' : l.kind === 'heat' ? (STATUS[l.status] || l.status || '') : l.sent ? 'передано' : 'не передано';
     return dday(l.date) + '<div class="muted small">' + esc(KN[l.kind] || l.kind) + ' · ' + esc(st) + ({ photo: ' · с фото', chat: ' · с фото в чате', hand: ' · вручную', manual: ' · вручную' }[l.source] || '') + '</div>';
   }
+  /** 206-а: «Передача» по видах — останні показання й чи передані, кольором і словами. */
+  var TXS = { acc: ['ok', 'принято'], sent: ['ok', 'передано'], rej: ['bad', 'не принято'], no: ['warn', 'не передано'], own: ['none', 'для себя'], none: ['none', 'нет показаний'] };
+  function txOf(s) { var tx = (s && s.tx) || {}; return ['elec', 'water', 'gas', 'heat'].filter(function (k) { return tx[k]; }).map(function (k) { return { k: k, s: tx[k].s, d: tx[k].d }; }); }
+  function txState(s) { var a = txOf(s); if (!a.length) return 'empty'; if (a.some(function (x) { return x.s === 'no' || x.s === 'rej'; })) return 'no'; if (a.every(function (x) { return x.s === 'none'; })) return 'empty'; return 'ok'; }
+  function txLine(s) {
+    var a = txOf(s); if (!a.length) return '<span class="muted">—</span>';
+    return '<div class="tx">' + a.map(function (x) { var t = TXS[x.s] || ['none', x.s], old = x.d && (Date.now() - Date.parse(x.d)) / 864e5 > 45;
+      return '<span class="pill p-' + t[0] + '" title="' + esc(x.d ? 'показания от ' + x.d.split('-').reverse().join('.') : '') + '">' + esc(KN[x.k] || x.k) + ' · ' + esc(t[1]) + (x.d ? ' ' + esc(x.d.slice(8, 10) + '.' + x.d.slice(5, 7)) : '') + (old ? ' (давно)' : '') + '</span>'; }).join('') + '</div>';
+  }
   var MODEL = { sharky774: 'SHARKY 774', sharky775: 'SHARKY 775', t330: 'ULTRAHEAT T330', t230: 'ULTRAHEAT T230', multical302: 'MULTICAL 302', elf: 'ELF', sensostar: 'SensoStar', nik7071: 'НІК 7071', trust: 'TRUST', other: 'другая' };
   var STATUS = { checked: 'проверено', handed: 'передано в ХТМ', accepted: 'принято ХТМ', rejected: 'отклонено ХТМ', intermediate: 'промежуточное' };
 
@@ -101,7 +119,7 @@ pre.state { font: 12px/1.4 var(--mono); background: #F4F7F5; padding: 10px; bord
 
   function shell(body) {
     var o = DATA.overview || {};
-    var tabs = [['overview', 'Сводка'], ['users', 'Пользователи', 0], ['geo', 'Откуда и сколько', 0], ['visitors', 'Откуда заходят', 0], ['feedback', 'Сообщения', o.feedbackNew], ['photos', 'Фото', 0], ['reports', 'Ошибки распознавания', o.reportsBad], ['journal', 'Журнал', 0], ['reminders', 'Напоминания', o.cronAgo == null || o.cronAgo > 600 ? '!' : 0], ['prov', 'Справочник', 0], ['tar', 'Тарифы', o.tarNew], ['pages', 'Отчёты', 0], ['settings', 'Настройки', !o.telegram ? '!' : 0]];
+    var tabs = [['overview', 'Сводка'], ['users', 'Пользователи', 0], ['geo', 'Откуда и сколько', 0], ['visitors', 'Откуда заходят', 0], ['activity', 'Графики', 0], ['feedback', 'Сообщения', o.feedbackNew], ['photos', 'Фото', 0], ['reports', 'Ошибки распознавания', o.reportsBad], ['journal', 'Журнал', 0], ['reminders', 'Напоминания', o.cronAgo == null || o.cronAgo > 600 ? '!' : 0], ['prov', 'Справочник', 0], ['tar', 'Тарифы', o.tarNew], ['pages', 'Отчёты', 0], ['settings', 'Настройки', !o.telegram ? '!' : 0]];
     app.innerHTML = '<header><b>Счётчики · аналитика</b><span class="muted small">' + esc(o.me || '') + '</span><span style="flex:1"></span><a class="btn" href="' + esc(SITE) + '">На сайт</a></header>' +
       '<nav>' + tabs.map(function (t) { return '<button data-tab="' + t[0] + '"' + (TAB === t[0] || (TAB === 'jsession' && t[0] === 'journal') || (/^prov/.test(TAB) && t[0] === 'prov') ? ' aria-current="true"' : '') + '>' + t[1] + (t[2] ? '<span class="n">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</nav><main>' + body + '</main>';
   }
@@ -335,6 +353,60 @@ pre.state { font: 12px/1.4 var(--mono); background: #F4F7F5; padding: 10px; bord
       (cities.length ? '<div class="panel"><h3>По городам и областям</h3>' + bars(cities.slice(0, 25), function (x) { return flag(x.cc) + ' ' + esc(placeName(x)); }) + '</div>' : '') +
       '<div class="panel"><h3>По дням</h3><p class="muted small">Нажмите на день — покажу только его' + (VG.day ? ' · <a href="#" data-vgday="">все дни</a>' : '') + '.</p>' + days + dayList + '</div>';
   };
+  var UF = '';
+  var AC = { months: 3, mode: 'in', scale: 'n', all: false };
+  var AKN = { elec: 'свет', water: 'вода', gas: 'газ', heat: 'тепло' };
+  /** Столбики по числам месяца, сегменты — виды (порядок свет, вода, газ, тепло — снизу вверх), зазор 2 px, верх — скругление 4 px. */
+  function domChart(rows, ks, scale) {
+    var W = 760, H = 240, L = 34, R = 6, T = 10, B = 26, cw = (W - L - R) / 31, bw = Math.max(6, cw - 6);
+    var tot = rows.map(function (r) { return ks.reduce(function (a, k) { return a + r[k]; }, 0); });
+    var max = scale === 'p' ? 100 : Math.max(1, Math.max.apply(null, tot)), step = scale === 'p' ? 25 : Math.max(1, Math.ceil(max / 4 / (max > 20 ? 5 : 1)) * (max > 20 ? 5 : 1)); max = scale === 'p' ? 100 : step * Math.ceil(max / step);
+    var y = function (v) { return T + (H - T - B) * (1 - v / max); }, g = '';
+    for (var v = 0; v <= max; v += step) g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"' + (v ? ' stroke-dasharray="2 3"' : '') + '/><text class="ax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + (scale === 'p' ? '%' : '') + '</text>';
+    var bars = rows.map(function (r, i) {
+      var x = L + i * cw + (cw - bw) / 2, acc = 0, t = tot[i], segs = ks.filter(function (k) { return r[k]; }), out = '';
+      segs.forEach(function (k, j) {
+        var v = scale === 'p' ? (t ? r[k] / t * 100 : 0) : r[k], y0 = y(acc), y1 = y(acc + v), top = j === segs.length - 1, h = Math.max(0, y0 - y1 - (top ? 0 : 2)), rr = top ? Math.min(4, h, bw / 2) : 0, yt = y0 - h;
+        out += rr ? '<path fill="var(--k-' + k + ')" d="M' + x + ' ' + y0 + 'V' + (yt + rr) + 'Q' + x + ' ' + yt + ' ' + (x + rr) + ' ' + yt + 'H' + (x + bw - rr) + 'Q' + (x + bw) + ' ' + yt + ' ' + (x + bw) + ' ' + (yt + rr) + 'V' + y0 + 'Z"/>' : '<rect fill="var(--k-' + k + ')" x="' + x + '" y="' + yt + '" width="' + bw + '" height="' + h + '"/>';
+        acc += v;
+      });
+      return out + '<text class="ax" x="' + (L + i * cw + cw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + (i + 1) + '</text>' +
+        '<rect class="hit" data-dd="' + i + '" x="' + (L + i * cw) + '" y="' + T + '" width="' + cw + '" height="' + (H - T - B) + '"/>';
+    }).join('');
+    return '<div class="chart"><svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="По числам месяца, по видам счётчиков">' + g + bars + '</svg><div class="tip" id="act-tip"></div></div>';
+  }
+  /** Где пик у вида: окно из 5 чисел подряд (через конец месяца тоже) с наибольшей долей. */
+  function domPeak(rows, k) {
+    var all = rows.reduce(function (a, r) { return a + r[k]; }, 0); if (!all) return null;
+    var best = -1, at = 0; for (var i = 0; i < 31; i++) { var s = 0; for (var j = 0; j < 5; j++) s += rows[(i + j) % 31][k]; if (s > best) { best = s; at = i; } }
+    return { from: at + 1, to: (at + 4) % 31 + 1, share: Math.round(best / all * 100), all: all };
+  }
+  VIEW.activity = function () {
+    var a = DATA.activity || {}, ks = a.kinds || ['elec', 'water', 'gas', 'heat'], rows = (a.dom || {})[AC.mode] || [], r = a.ret || {};
+    var fb = function (attr, v, cur, l) { return '<button class="btn' + (cur === v ? ' on' : '') + '" data-' + attr + '="' + v + '">' + l + '</button>'; };
+    var tots = {}; ks.forEach(function (k) { tots[k] = rows.reduce(function (s, x) { return s + x[k]; }, 0); });
+    var n = (a.n || {})[AC.mode] || 0;
+    var head = '<h2>Когда в месяце вносят и передают</h2><p class="muted small">Каждый столбик — число месяца, сложены все месяцы периода; цвет — вид счётчика. «Внесли» — по дате показаний, «Передали» — по дню, когда отметили передачу (сами или робот). Свои и тестовые аккаунты не считаем; запись спільної квартири — один раз.</p>' +
+      '<div class="filters">' + [[1, 'Месяц'], [3, '3 месяца'], [6, '6 месяцев'], [12, 'Год'], [0, 'Всё время']].map(function (m) { return fb('acm', m[0], AC.months, m[1]); }).join('') + '</div>' +
+      '<div class="filters">' + fb('acmode', 'in', AC.mode, 'Внесли') + fb('acmode', 'out', AC.mode, 'Передали') + '<span class="muted small" style="margin:0 6px">·</span>' + fb('acs', 'n', AC.scale, 'Штук') + fb('acs', 'p', AC.scale, 'Доля в дне, %') +
+      '<button class="btn' + (AC.all ? ' on' : '') + '" data-acall="1">' + (AC.all ? 'Вместе с моими' : 'Без моих') + '</button></div>';
+    var legend = '<div class="lg">' + ks.map(function (k) { return '<span><i style="background:var(--k-' + k + ')"></i>' + AKN[k] + ' · ' + tots[k] + '</span>'; }).join('') + '<span class="muted">всего ' + n + '</span></div>';
+    var peaks = ks.map(function (k) { var p = domPeak(rows, k); return p ? '<li><i style="background:var(--k-' + k + ')"></i><b>' + AKN[k] + '</b> — чаще всего ' + p.from + '–' + p.to + ' числа: ' + p.share + '% из ' + p.all + '</li>' : ''; }).join('');
+    var table = '<details><summary class="small">Таблица по числам</summary><table><thead><tr><th>Число</th>' + ks.map(function (k) { return '<th>' + AKN[k] + '</th>'; }).join('') + '<th>Всего</th></tr></thead><tbody>' +
+      rows.map(function (x, i) { var t = ks.reduce(function (s, k) { return s + x[k]; }, 0); return t ? '<tr><td>' + (i + 1) + '</td>' + ks.map(function (k) { return '<td class="mono">' + (x[k] || '') + '</td>'; }).join('') + '<td class="mono">' + t + '</td></tr>' : ''; }).join('') + '</tbody></table></details>';
+    var dom = '<div class="panel act">' + (n ? legend + domChart(rows, ks, AC.scale) + '<ul class="peaks">' + peaks + '</ul><p class="muted small">29–31 бывают не в каждом месяце — там столбики ниже сами по себе.</p>' + table : '<p class="muted">За этот период ' + (AC.mode === 'in' ? 'показаний' : 'передач') + ' нет.</p>') + '</div>';
+    var c = function (v, k) { return '<div class="card"><div class="v">' + esc(v) + '</div><div class="k">' + k + '</div></div>'; };
+    var pc = function (x) { return r.reg ? ' (' + Math.round(x / r.reg * 100) + '%)' : ''; };
+    var obj = function (o) { return Object.keys(o || {}).map(function (k) { return { k: k, n: o[k] }; }); };
+    var ret = '<h2>Кто из зарегистрированных возвращается</h2><p class="muted small">Зарегистрированные — с акаунтом (Telegram, почта, Apple). «Вернулся» — открывал сервис в другой день, чем зарегистрировался, с любого своего устройства. Дни заходов считаем с ' + esc((r.since || '').split('-').reverse().join('.')) + ' и только у тех, кто разрешил аналитику' + (r.nodata ? ' — у ' + r.nodata + ' чел. заходов нет в данных' : '') + '.</p>' +
+      '<div class="cards">' + c(r.reg || 0, 'зарегистрировано') + c((r.ret || 0) + pc(r.ret || 0), 'вернулись хотя бы раз') + c((r.a7 || 0) + pc(r.a7 || 0), 'заходили за 7 дней') + c((r.a30 || 0) + pc(r.a30 || 0), 'заходили за 30 дней') + (r.gap != null ? c(r.gap + ' дн.', 'обычный перерыв между заходами (медиана)') : '') + '</div>' +
+      '<div class="panel"><h3>Сколько разных дней заходили</h3>' + bars(obj(r.days), function (x) { return esc(x.k === '0' ? 'нет данных' : x.k + ' ' + (x.k === '1' ? 'день' : 'дн.')); }) + '</div>' +
+      '<div class="panel"><h3>Как часто возвращаются</h3><p class="muted small">Только вернувшиеся: средний перерыв между днями заходов.</p>' + bars(obj(r.freq), function (x) { return esc(x.k); }) + '</div>' +
+      '<div class="panel"><h3>По неделе регистрации</h3><table><thead><tr><th>Неделя с</th><th>Зарегистрировались</th><th>Вернулись</th><th>Заходили за 30 дней</th></tr></thead><tbody>' +
+      (r.cohorts || []).map(function (x) { var p = function (v) { return v + (x.reg ? ' <span class="muted">(' + Math.round(v / x.reg * 100) + '%)</span>' : ''); };
+        return '<tr><td class="nowrap">' + esc(x.w.split('-').reverse().join('.')) + '</td><td class="mono">' + x.reg + '</td><td class="mono">' + p(x.ret) + '</td><td class="mono">' + p(x.a30) + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    return head + dom + ret;
+  };
   VIEW.geo = function () {
     var g = DATA.geo || {}, t = g.totals || {}, rs = g.regions || [], ks = g.kinds || {}, ps = g.providers || [], pp = g.people || [];
     var c = function (v, k) { return '<div class="card"><div class="v">' + esc(v) + '</div><div class="k">' + k + '</div></div>'; };
@@ -386,14 +458,19 @@ pre.state { font: 12px/1.4 var(--mono); background: #F4F7F5; padding: 10px; bord
     return a.length ? a.join('<br>') : '0';
   }
   VIEW.users = function () {
-    var us = DATA.users || [];
+    var all = DATA.users || [], cnt = { no: 0, ok: 0, empty: 0 };
+    all.forEach(function (u) { cnt[txState(u.state)]++; });
+    var us = UF ? all.filter(function (u) { return txState(u.state) === UF; }) : all;
+    var fb = function (v, l) { return '<button class="btn' + (UF === v ? ' on' : '') + '" data-uf="' + v + '">' + l + '</button>'; };
     return '<div class="filters"><input type="search" id="q" placeholder="Поиск: e-mail, @telegram, id, номер квартиры, телефон" value="' + esc(Q) + '"><span class="muted small">' + us.length + ' чел.</span></div>' +
-      '<div class="panel"><table><thead><tr><th>#</th><th>Кто</th><th>Регистрация</th><th>Последний вход</th><th>Квартиры и счётчики</th><th>Показаний</th><th>Последнее</th><th>Фото</th><th>Сообщ.</th></tr></thead><tbody>' +
+      '<div class="filters">' + fb('', 'Все · ' + all.length) + fb('no', 'Есть не переданные · ' + cnt.no) + fb('ok', 'Всё передано · ' + cnt.ok) + fb('empty', 'Без показаний · ' + cnt.empty) +
+      '<span class="muted small">«Передача» — последние показания каждого вида: зелёное — передано или принято, жёлтое — внесли, но не передали, красное — поставщик не принял.</span></div>' +
+      '<div class="panel"><table><thead><tr><th>#</th><th>Кто</th><th>Регистрация</th><th>Последний вход</th><th>Квартиры и счётчики</th><th>Передача</th><th>Показаний</th><th>Последнее</th><th>Фото</th><th>Сообщ.</th></tr></thead><tbody>' +
       us.map(function (u) {
         var s = u.state || {};
         return '<tr class="click" data-user="' + u.id + '"><td class="mono">' + u.id + '</td><td>' + who(u) + (s.phone ? '<div class="muted small">' + esc(s.phone) + '</div>' : '') + '</td><td>' + when(u.created_at) + '</td><td>' + when(u.last_login_at) + '</td>' +
           '<td>' + (s.places > 1 ? '<b>' + s.places + ' кв.</b> · ' : '') + kindsLine(s.kinds) + (s.meter ? '<div class="muted small">' + esc(MODEL[s.meter] || s.meter) + '</div>' : '') + (s.apartment ? '<div class="muted small">' + esc(s.apartment) + '</div>' : '') + '</td>' +
-          '<td class="mono">' + recsLine(s) + '</td>' +
+          '<td>' + txLine(s) + '</td><td class="mono">' + recsLine(s) + '</td>' +
           '<td>' + lastLine(s.last) + '</td><td class="mono">' + (+u.photos || '') + '</td><td class="mono">' + (+u.feedback || '') + '</td></tr>';
       }).join('') + '</tbody></table>' + (us.length ? '' : '<p class="muted">Никого не найдено.</p>') + '</div>';
   };
@@ -1077,6 +1154,7 @@ pre.state { font: 12px/1.4 var(--mono); background: #F4F7F5; padding: 10px; bord
     users: function () { return get('/admin/users?q=' + encodeURIComponent(Q)).then(function (j) { DATA.users = j.users; }); },
     geo: function () { return get('/admin/geo' + (GA.all ? '?all=1' : '')).then(function (j) { DATA.geo = j; }); },
     visitors: function () { return get('/admin/visitgeo?days=' + VG.days + (VG.all ? '&all=1' : '')).then(function (j) { DATA.visitors = j; }); },
+    activity: function () { return get('/admin/activity?months=' + AC.months + (AC.all ? '&all=1' : '')).then(function (j) { DATA.activity = j; }); },
     feedback: function () { return get('/admin/feedback').then(function (j) { DATA.feedback = j.feedback; }); },
     photos: function () { return get('/admin/photos' + (PF === 'problems' ? '?filter=problems' : '')).then(function (j) { DATA.photos = j.photos; }); },
     reports: function () { return get('/admin/reports').then(function (j) { DATA.reports = j.reports; }); },
@@ -1085,6 +1163,17 @@ pre.state { font: 12px/1.4 var(--mono); background: #F4F7F5; padding: 10px; bord
     journal: function () { return get('/admin/journal?days=' + JD.days + (JD.all ? '&all=1' : '')).then(function (j) { DATA.journal = j; }); },
     jsession: function () { return get('/admin/journal/session?vid=' + encodeURIComponent(JD.vid) + '&sid=' + encodeURIComponent(JD.sid)).then(function (j) { DATA.jsession = j; }); }
   };
+  // 206-а: підказка над стовпчиком «Графиков» — що в цьому числі по видах
+  document.addEventListener('mouseover', function (e) {
+    var h = e.target.closest && e.target.closest('.act .hit'), tip = document.getElementById('act-tip'); if (!tip) return;
+    document.querySelectorAll('.act .hit.on').forEach(function (x) { if (x !== h) x.classList.remove('on'); });
+    if (!h) { tip.style.display = 'none'; return; }
+    var a = DATA.activity || {}, ks = a.kinds || [], i = +h.getAttribute('data-dd'), r = ((a.dom || {})[AC.mode] || [])[i] || {}, t = ks.reduce(function (s, k) { return s + (r[k] || 0); }, 0);
+    h.classList.add('on');
+    tip.innerHTML = '<b>' + (i + 1) + ' число</b> · ' + (AC.mode === 'in' ? 'внесли' : 'передали') + ' ' + t + ks.slice().reverse().map(function (k) { return r[k] ? '<br><i style="background:var(--k-' + k + ')"></i>' + AKN[k] + ' ' + r[k] + (t ? ' · ' + Math.round(r[k] / t * 100) + '%' : '') : ''; }).join('');
+    var box = h.closest('.chart').getBoundingClientRect(), hb = h.getBoundingClientRect();
+    tip.style.left = Math.min(box.width - 80, Math.max(80, hb.left - box.left + hb.width / 2)) + 'px'; tip.style.top = (hb.top - box.top + 6) + 'px'; tip.style.display = 'block';
+  });
   function show(tab, uid, keepMsg) {
     TAB = tab; if (!keepMsg) { DATA.settingsMsg = {}; HIST.list = null; HIST.msg = null; }
     var p = get('/admin/overview').then(function (j) { DATA.overview = j; });
@@ -1131,6 +1220,10 @@ pre.state { font: 12px/1.4 var(--mono); background: #F4F7F5; padding: 10px; bord
       var done = function (ok) { if (msg) msg.textContent = ok ? 'Скопировано' : 'Не вышло — выделите текст выше и скопируйте вручную'; };
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(function () { done(true); }, function () { done(false); }); else done(false);
       return; }
+    var uf = e.target.closest('[data-uf]'); if (uf) { UF = uf.getAttribute('data-uf'); shell(VIEW.users()); return; }
+    var ac = e.target.closest('[data-acm],[data-acmode],[data-acs],[data-acall]');
+    if (ac) { if (ac.hasAttribute('data-acm')) { AC.months = +ac.getAttribute('data-acm'); show('activity'); return; } if (ac.hasAttribute('data-acall')) { AC.all = !AC.all; show('activity'); return; }
+      if (ac.hasAttribute('data-acmode')) AC.mode = ac.getAttribute('data-acmode'); else AC.scale = ac.getAttribute('data-acs'); shell(VIEW.activity()); return; }
     var vg = e.target.closest('[data-vgdays],[data-vgall],[data-vgday]');
     if (vg) { e.preventDefault(); if (vg.hasAttribute('data-vgdays')) { VG.days = +vg.getAttribute('data-vgdays'); VG.day = ''; } else if (vg.hasAttribute('data-vgall')) VG.all = !VG.all; else VG.day = vg.getAttribute('data-vgday') || ''; show('visitors'); return; }
     var ga = e.target.closest('[data-gall]'); if (ga) { e.preventDefault(); GA.all = ga.getAttribute('data-gall') === '1'; show('geo'); return; }

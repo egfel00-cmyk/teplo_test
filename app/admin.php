@@ -164,6 +164,15 @@ final class Admin {
     foreach ($mr as $x) { $g = ($x['kind'] ?? '') === 'gas';
       $cand[] = ['date' => (string)($x['date'] ?? ''), 'kind' => $g ? 'gas' : 'elec', 'sent' => !empty($x['sent'][$g ? 'grm' : 'obl']), 'own' => !empty($x['own']), 'source' => $x['via'] ?? (!empty($x['photos']) ? 'photo' : null)]; }
     usort($cand, fn($a, $b) => strcmp($b['date'], $a['date']));
+    // 206-а (власник: «в юзерах явно — передано / не передано»): по кожному виду — останні показання й чи їх передали
+    $tx = [];
+    foreach (['elec', 'water', 'gas', 'heat'] as $k) if ($out['kinds'][$k] ?? 0) $tx[$k] = ['s' => 'none'];
+    if (($out['kinds']['hot'] ?? 0) || ($out['kinds']['cold'] ?? 0)) $tx['water'] = $tx['water'] ?? ['s' => 'none'];
+    foreach ($cand as $c) {
+      if (isset($tx[$c['kind']]) && $tx[$c['kind']]['s'] !== 'none') continue;
+      $st = $c['own'] ? 'own' : ($c['kind'] === 'heat' ? (['accepted' => 'acc', 'handed' => 'sent', 'rejected' => 'rej'][$c['status'] ?? ''] ?? 'no') : (!empty($c['sent']) ? 'sent' : 'no'));
+      $tx[$c['kind']] = ['s' => $st, 'd' => $c['date']];
+    }
     $first = $places[0] ?? [];
     return ['meter' => $meter['modelId'] ?? null, 'unit' => $meter['unit'] ?? null, 'readings' => count($rd),
       'handed' => count(array_filter($rd, fn($x) => empty($x['own']) && in_array($x['status'] ?? '', ['handed', 'accepted'], true))),
@@ -174,7 +183,71 @@ final class Admin {
       'recs' => ['heat' => count($rd), 'water' => count($wr), 'elec' => count(array_filter($mr, fn($x) => ($x['kind'] ?? '') !== 'gas')), 'gas' => count(array_filter($mr, fn($x) => ($x['kind'] ?? '') === 'gas'))],
       'own' => count(array_filter($all, fn($x) => !empty($x['own']))),
       'photos' => array_sum(array_map(fn($x) => count((array)($x['photos'] ?? [])), $all)),
-      'onboarded' => !empty($s['onboarded'])];
+      'onboarded' => !empty($s['onboarded']), 'tx' => $tx];
+  }
+
+  /** Дата з рядка (ISO чи Y-m-d) або null. */
+  private static function ymd($v): ?string { return is_string($v) && preg_match('/^(\d{4}-\d{2}-\d{2})/', $v, $m) ? $m[1] : null; }
+  /** Найраніша дата передачі запису (sent.vk / htm / obl / grm …, без «no»). */
+  private static function sentDay(array $x): ?string {
+    $d = null; foreach ((array)($x['sent'] ?? []) as $k => $v) { if ($k === 'no') continue; $y = self::ymd($v); if ($y && (!$d || $y < $d)) $d = $y; }
+    return $d;
+  }
+  /** GET /api/admin/activity?months=3&all=0 — 206-а (власник 02.12): коли в місяці вносять і передають (по днях, сегменти — види) і хто з зареєстрованих повертається й як часто. */
+  public static function activity(int $months, bool $all): array {
+    $months = in_array($months, [1, 3, 6, 12, 0], true) ? $months : 3;
+    $from = $months ? Visits::day(strtotime("-$months months")) : '0000-00-00'; $today = Visits::day();
+    $skip = $all ? [] : GeoStats::internalUsers();
+    $K = ['elec', 'water', 'gas', 'heat'];
+    $zero = fn() => array_fill_keys($K, 0);
+    $dom = ['in' => array_fill(1, 31, null), 'out' => array_fill(1, 31, null)];
+    foreach ([ 'in', 'out' ] as $m) for ($i = 1; $i <= 31; $i++) $dom[$m][$i] = $zero();
+    $seen = ['in' => [], 'out' => []]; $n = ['in' => 0, 'out' => 0];
+    $add = function (string $m, ?string $d, string $k, string $id) use (&$dom, &$seen, &$n, $from, $today) {
+      if (!$d || $d < $from || $d > $today) return;
+      $key = $k . '|' . $id . '|' . $d; if ($id !== '' && isset($seen[$m][$key])) return;   // спільна квартира — той самий запис у кожного учасника
+      $seen[$m][$key] = 1; $dom[$m][(int)substr($d, 8, 2)][$k]++; $n[$m]++;
+    };
+    $users = Db::q('SELECT u.id, u.created_at, s.data FROM users u LEFT JOIN user_state s ON s.user_id = u.id ORDER BY u.id')->fetchAll();
+    $reg = [];
+    foreach ($users as $u) {
+      $uid = (int)$u['id']; if (isset($skip[$uid])) continue;
+      $reg[$uid] = Visits::day(strtotime((string)$u['created_at']) ?: time());
+      $st = $u['data'] ? json_decode((string)$u['data'], true) : null; if (!is_array($st)) continue;
+      $live = fn($x) => is_array($x) && empty($x['deleted']) && empty($x['base']) && empty($x['billOnly']);
+      foreach (array_filter((array)($st['readings'] ?? []), $live) as $x) {
+        $add('in', self::ymd($x['htm']['date'] ?? null) ?? self::ymd($x['createdAt'] ?? null), 'heat', (string)($x['id'] ?? ''));
+        if (empty($x['own']) && in_array($x['status'] ?? '', ['handed', 'accepted'], true)) $add('out', self::ymd($x['handedAt'] ?? null) ?? self::ymd($x['htm']['date'] ?? null), 'heat', (string)($x['id'] ?? ''));
+      }
+      foreach (array_filter((array)($st['water'] ?? []), $live) as $x) { $add('in', self::ymd($x['date'] ?? null), 'water', (string)($x['id'] ?? '')); if (empty($x['own'])) $add('out', self::sentDay($x), 'water', (string)($x['id'] ?? '')); }
+      foreach (array_filter((array)($st['mrecs'] ?? []), $live) as $x) { $k = ($x['kind'] ?? '') === 'gas' ? 'gas' : 'elec';
+        $add('in', self::ymd($x['date'] ?? null), $k, (string)($x['id'] ?? '')); if (empty($x['own'])) $add('out', self::sentDay($x), $k, (string)($x['id'] ?? '')); }
+    }
+    // повертаються: дні, коли людина відкривала сервіс (visits, з будь-якого свого пристрою)
+    $days = [];
+    foreach (Db::q('SELECT user_id, day FROM visits WHERE user_id IS NOT NULL GROUP BY user_id, day')->fetchAll() as $x) { $uid = (int)$x['user_id']; if (isset($reg[$uid])) $days[$uid][] = (string)$x['day']; }
+    $dB = ['0' => 0, '1' => 0, '2' => 0, '3–4' => 0, '5–9' => 0, '10+' => 0];
+    $fB = ['почти каждый день (≤ 2 дн.)' => 0, 'раз в неделю (3–8 дн.)' => 0, 'раз в 2–3 недели (9–20 дн.)' => 0, 'раз в месяц (21–40 дн.)' => 0, 'реже (> 40 дн.)' => 0];
+    $tot = ['reg' => count($reg), 'ret' => 0, 'a7' => 0, 'a30' => 0, 'nodata' => 0]; $coh = []; $gaps = [];
+    $d7 = Visits::day(time() - 6 * 86400); $d30 = Visits::day(time() - 29 * 86400);
+    foreach ($reg as $uid => $r0) {
+      $ds = $days[$uid] ?? []; sort($ds); $nd = count($ds);
+      $dB[$nd === 0 ? '0' : ($nd === 1 ? '1' : ($nd === 2 ? '2' : ($nd <= 4 ? '3–4' : ($nd <= 9 ? '5–9' : '10+'))))]++;
+      if (!$nd) $tot['nodata']++;
+      $base = $ds ? min($ds[0], $r0) : $r0; $ret = (bool)array_filter($ds, fn($d) => $d > $base);
+      if ($ret) {
+        $tot['ret']++; $span = (strtotime(end($ds)) - strtotime($ds[0])) / 86400; $g = $nd > 1 ? $span / ($nd - 1) : $span; $gaps[] = $g;
+        $fB[$g <= 2 ? 'почти каждый день (≤ 2 дн.)' : ($g <= 8 ? 'раз в неделю (3–8 дн.)' : ($g <= 20 ? 'раз в 2–3 недели (9–20 дн.)' : ($g <= 40 ? 'раз в месяц (21–40 дн.)' : 'реже (> 40 дн.)')))]++;
+      }
+      $last = $ds ? end($ds) : null; if ($last && $last >= $d7) $tot['a7']++; if ($last && $last >= $d30) $tot['a30']++;
+      $w = date('Y-m-d', strtotime($r0 . ' -' . ((int)date('N', strtotime($r0)) - 1) . ' days'));   // тиждень реєстрації — з понеділка
+      $c = $coh[$w] ?? ['reg' => 0, 'ret' => 0, 'a30' => 0]; $c['reg']++; if ($ret) $c['ret']++; if ($last && $last >= $d30) $c['a30']++; $coh[$w] = $c;
+    }
+    krsort($coh); sort($gaps);
+    $since = Db::one('SELECT MIN(day) AS d FROM visits');
+    return ['months' => $months, 'from' => $months ? $from : null, 'kinds' => $K, 'dom' => ['in' => array_values($dom['in']), 'out' => array_values($dom['out'])], 'n' => $n,
+      'ret' => $tot + ['days' => $dB, 'freq' => $fB, 'gap' => $gaps ? round($gaps[intdiv(count($gaps), 2)], 1) : null, 'since' => $since['d'] ?? null,
+        'cohorts' => array_slice(array_map(fn($w, $c) => ['w' => $w] + $c, array_keys($coh), $coh), 0, 16)]];
   }
   /** Что ведут все вместе: сколько людей с каждым видом счётчика, показаний по видам, с 2+ квартирами, «для себя». */
   private static function tracking(): array {
@@ -274,6 +347,7 @@ final class Admin {
           'errors' => ErrLog::list(30),
         ];
       }
+      case 'GET /api/admin/activity': return self::activity((int)($q['months'] ?? 3), !empty($q['all']));
       case 'GET /api/admin/users': {
         $s = trim((string)($q['q'] ?? ''));
         if ($s === '') return ['users' => self::users()];
