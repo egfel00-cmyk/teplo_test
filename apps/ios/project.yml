@@ -28,6 +28,9 @@ targets:
       path: Peredai/Info.plist
       properties:
         CFBundleDisplayName: передай
+        # 207-а: без цього XcodeGen пише «1.0» / «1» — TestFlight показав «Версія 1.0, збірка 1», наступна з тим самим номером не завантажиться
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: uk
         CFBundleLocalizations: [uk, ru]
         LSApplicationCategoryType: public.app-category.utilities
@@ -75,6 +78,8 @@ targets:
       path: PeredaiWidgets/Info.plist
       properties:
         CFBundleDisplayName: передай
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
