@@ -154,4 +154,10 @@ ok('200-я: done — число перед підписом, місяць «гр
 Db::q('DELETE FROM rate_limits');
 $dr2 = VkCab::send($uid, ['acc' => '905620', 'fam' => 'Шевченко', 'items' => [['key' => $keys['hot'] ?? '', 'value' => '13.1', 'serial' => $sns['hot'] ?? '', 'name' => 'Гаряча'], ['key' => $keys['cold'] ?? '', 'value' => '41', 'serial' => $sns['cold'] ?? '', 'name' => 'Холодна']]]);
 ok('200-я: вдруге ті самі цифри → ok «уже прийняті», не 409', $dr2['result'] === 'ok' && $vkSent() === $n0 + 1, $dr2);
+// 208-а: рахунок без лічильників на сайті — у фоні «не надіслали» з поясненням, без «надішліть кнопкою»
+Db::q('DELETE FROM rate_limits'); $SENT = []; $n0 = $vkSent();
+$r = $b->req('POST', '/api/vk/queue', ['acc' => '905622', 'fam' => 'Шевченко', 'lang' => 'uk', 'rid' => 'nm1', 'place' => 'p1', 'items' => [['value' => '12', 'kind' => 'cold', 'name' => 'Холодна']]]); VkSvc::cron();
+$j = VkSvc::pubJob(Db::one('SELECT * FROM cab_jobs WHERE id = ?', [$r->body['job']['id'] ?? 0]));
+ok('208-а: черга, лічильників на рахунку немає → failed no_meters, «правильні», на сайт нічого', $j['status'] === 'failed' && $j['why'] === 'no_meters' && str_contains((string)$j['human'], 'правильні') && $vkSent() === $n0, $j);
+ok('208-а: …⚠️ у Telegram — без «надіслати кнопкою»', str_starts_with($SENT[0]['text'] ?? '', '⚠️ Не надіслали') && str_contains($SENT[0]['text'], 'не значаться лічильники') && !str_contains($SENT[0]['text'], 'кнопкою'), $SENT);
 echo "\nИтог: $pass OK, $fail FAIL\n"; exit($fail ? 1 : 0);

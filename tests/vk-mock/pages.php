@@ -46,6 +46,15 @@ function vkm_done(): string {
     . '<div class="alert alert-success">Показання чотирьохтарифного лічильника можна передати в кабінеті теплових мереж. <a href="https://www.hts.kharkov.ua/cabinet">Перейти →</a></div>'
     . '<p>Завантажити квитанцію:</p><iframe src="/tmp/1.123456.checkPDF.pdf"></iframe></div></div></body></html>';
 }
+/** 208-а: як живий сайт 09.12 (скрін власника): рахунок і прізвище вірні — картка «Стан особового рахунку № …» (адреса, борг, остання оплата),
+ *  червоний банер «На особовому рахунку не значаться лічильники.» і квитанція; форми показань немає. Рахунок VKM_ACC_NM, цифри вигадані. */
+const VKM_ACC_NM = '905622';
+function vkm_nometers(): string {
+  return vkm_head('Передача показань') . '<h3>Система прийому показань приладів обліку</h3><div class="panel panel-primary"><div class="panel-heading">Стан особового рахунку № ' . VKM_ACC_NM . '</div>'
+    . '<table class="table"><tr><td>Адреса</td><td>:</td><td>пр. Перемоги 3, кв. 4</td></tr><tr><td>Сума поточного боргу</td><td>:</td><td>12.34 грн</td></tr><tr><td>Дата / сума останньої оплати</td><td>:</td><td><span class="text-danger">(не задано)</span> / 0.00 грн</td></tr></table></div>'
+    . '<div class="alert alert-danger">На особовому рахунку не значаться лічильники.</div>'
+    . '<iframe src="/tmp/1.654321.checkPDF.pdf"></iframe></div></div></body></html>';
+}
 /** 181-я: як живий сайт 23.11 (рахунок спільної квартири власника, з /admin → vkcab): без таблиці — блок на лічильник, форма /counters2, поля
  *  DynamicModel[newIndication_<id>] + приховані calcno/type/dataIndication; у номері — кімната («Хкух», «Гс/у»), останні передані — ПЕРЕД підписом.
  *  Рахунок VKM_ACC_ROOMS: 3 лічильники (холодної у ванній на сайті немає). Цифри — вигадані. */
@@ -101,6 +110,7 @@ function vkm_handle(string $method, string $path, array $post, array &$s): array
     $acc = (string)($post['NoLoginForm']['acc'] ?? ''); $fam = mb_strtolower((string)($post['NoLoginForm']['fam'] ?? ''));
     // как живой сайт (проба с сервера 04.11.2026): страница без форм с объяснением; рахунок с «7777» — старый вариант (снова форма входа с ошибкой)
     if ($acc === VKM_ACC_DONE && $fam === VKM_FAM) return [200, vkm_done(), []];
+    if ($acc === VKM_ACC_NM && $fam === VKM_FAM) return [200, vkm_nometers(), []];
     if ($acc === VKM_ACC_DEC && $fam === VKM_FAM) { $s['acc'] = $acc; return [200, vkm_dec($s['taken'] ?? []), []]; }
     if ($acc === VKM_ACC_ROOMS && $fam === VKM_FAM) { $s['acc'] = $acc; return [200, vkm_rooms(vkm_rooms_meters($s), null, $s['taken'] ?? []), []]; }   // как живой сайт: страница сразу в ответ на POST
     if (str_contains($acc, '7777')) return [200, vkm_login('Особовий рахунок не знайдено або прізвище не співпадає.', $acc, (string)($post['NoLoginForm']['fam'] ?? '')), []];

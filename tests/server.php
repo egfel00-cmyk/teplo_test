@@ -606,6 +606,16 @@ $r = $cab('/api/vk/cab/check', ['acc' => '977770', 'fam' => 'Шевченко'])
 ok('…и старый вариант: снова форма входа с ошибкой → тоже cab_not_found', $r->status === 422 && $r->body['error'] === 'cab_not_found' && str_contains(implode(' ', $r->body['site'] ?? []), 'не знайдено'), $r->body);
 $r = $cab('/api/vk/cab/check', ['acc' => '905615', 'fam' => 'Шевчэнко']);
 ok('…в прізвищі русские буквы → подсказка «впишіть українською»', $r->status === 422 && str_contains($r->body['human'], 'російські літери'), $r->body['human'] ?? null);
+// 208-а (живий сайт 09.12, скрін власника): рахунок і прізвище вірні, «Стан особового рахунку» + «На особовому рахунку не значаться лічильники» — не «не пускає»
+$r = $cab('/api/vk/cab/check', ['acc' => '905622', 'fam' => 'Шевченко']);
+ok('208-а: впустив, лічильників на рахунку немає → 422 cab_no_meters (не cab_not_found): «правильні», слова сайту, адреса; без «перевірте за квитанцією»', $r->status === 422 && $r->body['error'] === 'cab_no_meters'
+  && str_contains($r->body['human'], '905622') && str_contains($r->body['human'], 'правильні') && !str_contains($r->body['human'], 'Перевірте') && str_contains(implode(' ', $r->body['site'] ?? []), 'не значаться лічильники')
+  && str_contains((string)($r->body['addr'] ?? ''), 'Перемоги'), $r->body);
+$r = $cab('/api/vk/cab/check', ['acc' => '905622', 'fam' => 'Шевченко', 'lang' => 'ru']);
+ok('208-а: …по-русски «верные … не числятся счётчики»', $r->body['error'] === 'cab_no_meters' && str_contains($r->body['human'], 'верные') && str_contains($r->body['human'], 'не числятся'), $r->body['human'] ?? null);
+ok('208-а: NM — лише без «не коректні дані» і без форми входу', VkCab::noMeters(['err' => ['На лицевом счете не значатся счетчики.'], 'info' => []], false)
+  && !VkCab::noMeters(['err' => ['Не коректні дані: особовий рахунок або Прізвище абонента , або на особовому рахунку не значаться лічильники.'], 'info' => []], false)
+  && !VkCab::noMeters(['err' => ['На особовому рахунку не значаться лічильники.'], 'info' => []], true) && !VkCab::noMeters(['err' => ['Особовий рахунок не знайдено.'], 'info' => []], false));
 // живой сайт 07.11.2026 (рахунок владельца): показания за листопад уже приняты — полей ввода нет, блоки «Передані показання … ПРИЙНЯТІ»
 $r = $cab('/api/vk/cab/check', ['acc' => '905616', 'fam' => 'Шевченко']); $dn = $r->body['done'] ?? [];
 ok('показания периода уже на сайте → 200, meters пусто, done: вид, №, цифры, период, «прийняті», повірка; адрес «пр. …»', $r->status === 200 && ($r->body['meters'] ?? null) === [] && count($dn) === 2
@@ -749,6 +759,8 @@ Db::q('UPDATE user_state SET data = ? WHERE user_id = ?', [json_encode(['reading
 $vkPdf = "%PDF-1.4\n% kvyt-d\n%%EOF\n"; @unlink(VkBills::file());
 $d3 = VkBills::cron($tB + 23 * 3600);
 ok('квитанции: чужой рахунок → notfound, на следующий день не ходим; исправили на свой (страница «форма без полей», как живой сайт в открытый период) → got', $d1 === [[$uD, 'notfound']] && $d2 === [] && $d3 === [[$uD, 'got']], [$d1, $d2, $d3]);
+$vkPdf = "%PDF-1.4\n% kvyt-nm\n%%EOF\n"; $fb = VkCab::fetchBill($uD, '905622', 'Шевченко', 'q', 'autobill', $tB);
+ok('208-а: квитанція рахунку без лічильників («не значаться лічильники») — забираємо, не notfound', !empty($fb['doc']) && ($fb['ym'] ?? '') !== '', $fb);
 Db::q('UPDATE user_state SET data = ? WHERE user_id = ?', [json_encode(['readings' => [], 'places' => [$plW('q', '905614', 'Шевченко', ['billAuto' => false])], 'water' => [$recW('d2', 'q', '2026-11-20')]], JSON_UNESCAPED_UNICODE), $uD]);
 @unlink(VkBills::file());
 ok('…«Квитанції самі» выключено — не ходим', VkBills::cron(gmmktime(8, 0, 0, 12, 3, 2026)) === []);

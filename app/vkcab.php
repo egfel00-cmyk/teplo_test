@@ -15,6 +15,17 @@ final class VkCab {
   const BASE = 'https://billing.vodokanal.kharkov.ua';
   /** Ответ сайта «рахунок не знайдено» (свои слова Водоканала). */
   const NF_RE = '/не\s*коректн|некоректн|невірн|неверн|не\s+знайден|не\s+найден|не\s+значат|не\s+співпада|не\s+совпада|не\s+існу|не\s+существ|не\s+відповіда|не\s+соответств/iu';
+  /** 208-а (власник 09.12, скрін живого сайту): рахунок і прізвище вірні — сторінка «Стан особового рахунку № …» (адреса, борг, квитанція), а під нею
+   *  «На особовому рахунку не значаться лічильники» / «На лицевом счете не значатся счетчики». Це не «не впускає»: впустив, полів показань немає.
+   *  Помилка входу на живому — одним реченням «Не коректні дані: … або на особовому рахунку не значаться лічильники» — її відрізняє NF_ONLY. */
+  const NM_RE = '/не\s+значат\p{L}*\s+(?:лічильник|счетчик|счётчик)|(?:лічильник|счетчик|счётчик)\p{L}*\s+не\s+значат/iu';
+  const NF_ONLY = '/не\s*коректн|некоректн|невірн|неверн|не\s+знайден|не\s+найден|не\s+співпада|не\s+совпада|не\s+існу|не\s+существ|не\s+відповіда|не\s+соответств/iu';
+  /** Впустив, але лічильників на рахунку немає: повідомлення сайту лише про лічильники (без «не коректні дані») і форми входу на сторінці немає. */
+  public static function noMeters(array $msgs, bool $loginForm): bool {
+    if ($loginForm) return false;
+    $t = implode(' ', array_merge($msgs['err'] ?? [], $msgs['info'] ?? []));
+    return (bool)preg_match(self::NM_RE, $t) && !preg_match(self::NF_ONLY, $t);
+  }
   /** В тестах: fn(string $method, string $url, ?string $body, string $cookie): ['code', 'body', 'cookies' => [Set-Cookie…], 'location' => ?string, 'err' => ?string] */
   public static $http = null;
   public static function base(): string { return rtrim((string)Cfg::get('vk_cab_base', self::BASE), '/'); }
@@ -40,6 +51,7 @@ final class VkCab {
       'down' => $ru ? 'Сайт Водоканала сейчас не отвечает. Попробуйте позже или отправьте через бот Водоканала.' : 'Сайт Водоканалу зараз не відповідає. Спробуйте пізніше або надішліть через бот Водоканалу.',
       'nodom' => $ru ? 'Отправка через сайт Водоканала на нашем сервере ещё не включена. Отправьте через бот Водоканала.' : 'Надсилання через сайт Водоканалу на нашому сервері ще не ввімкнене. Надішліть через бот Водоканалу.',
       'notfound' => $ru ? 'Сайт Водоканала не принял счёт {a} с фамилией «{f}». Проверьте по квитанции лицевой счёт и фамилию владельца — по-украински, без инициалов. Если всё верно, возможно, на счёте не числятся счётчики — тогда отправьте через бот Водоканала.' : 'Сайт Водоканалу не прийняв рахунок {a} з прізвищем «{f}». Перевірте за квитанцією особовий рахунок і прізвище власника — українською, без ініціалів. Якщо все вірно, можливо, на рахунку не значаться лічильники — тоді надішліть через бот Водоканалу.',
+      'nometers' => $ru ? 'Счёт {a} и фамилия «{f}» верные — сайт Водоканала пускает, но пишет, что на счёте не числятся счётчики, поэтому показаний не примет. Если счётчики в квартире есть — попросите Водоканал (бот или телефон) взять их на учёт по этому счёту.' : 'Рахунок {a} і прізвище «{f}» правильні — сайт Водоканалу впускає, але пише, що на рахунку не значаться лічильники, тож показань не прийме. Якщо лічильники у квартирі є — попросіть Водоканал (бот чи телефон) узяти їх на облік за цим рахунком.',
       'ukr' => $ru ? 'В фамилии есть русские буквы (ы, э, ъ, ё) — впишите её по-украински, как в квитанции.' : 'У прізвищі є російські літери (ы, э, ъ, ё) — впишіть його українською, як у квитанції.',
       'changed' => $ru ? 'Сайт Водоканала показал страницу, которую мы не узнали (возможно, он изменился). Отправьте через бот Водоканала — мы уже видим проблему.' : 'Сайт Водоканалу показав сторінку, яку ми не впізнали (можливо, він змінився). Надішліть через бот Водоканалу — ми вже бачимо проблему.',
       'items' => $ru ? 'Нечего отправлять: нет показаний для счётчиков Водоканала.' : 'Нічого надсилати: немає показань для лічильників Водоканалу.',
@@ -342,11 +354,14 @@ final class VkCab {
     // а iframe с квитанцией есть и там; важно только, что вошли (не «не знайдено»)
     $billOp = $op === 'bill' || $op === 'autobill';
     if (!$form || $billOp) {
-      if ($billOp && $x2->query("//form[@id='no-login-form']")->item(0) === null) {
+      $lf = $x2->query("//form[@id='no-login-form']")->item(0) !== null;
+      if ($billOp && !$lf) {
         $msgs = self::messages($x2);
-        if (!($msgs['err'] && preg_match(self::NF_RE, implode(' ', $msgs['err'])))) return ['x' => $x2, 'form' => $form, 'fields' => [], 'meters' => [], 'done' => [], 'page' => $page];
+        // 208-а: «не значаться лічильники» — впустив, квитанція на сторінці є
+        if (!($msgs['err'] && preg_match(self::NF_RE, implode(' ', $msgs['err']))) || self::noMeters($msgs, false)) return ['x' => $x2, 'form' => $form, 'fields' => [], 'meters' => [], 'done' => [], 'page' => $page];
       }
       $msgs = self::messages($x2);
+      if (self::noMeters($msgs, $lf)) self::nmFail($x2, $msgs, $acc, $fam);
       // живой сайт (проба 04.11.2026): чужой рахунок → 200, страница без форм, «Не коректні дані: особовий рахунок або Прізвище абонента, або на
       // особовому рахунку не значаться лічильники. Можливо необхідно вказати прізвище українською мовою». Старый вариант — снова форма входа.
       $still = $x2->query("//form[@id='no-login-form']")->item(0) !== null || ($msgs['err'] && preg_match(self::NF_RE, implode(' ', $msgs['err'])));
@@ -356,8 +371,14 @@ final class VkCab {
     }
     $fields = self::fields($x2, $form); $ms = self::meters($x2, $fields);
     if (!$ms && ($dn = self::done($x2))) return ['x' => $x2, 'form' => $form, 'fields' => $fields, 'meters' => [], 'done' => $dn, 'page' => $page];
+    if (!$ms && self::noMeters($m2 = self::messages($x2), false)) self::nmFail($x2, $m2, $acc, $fam);
     if (!$ms) { self::diag(['result' => 'changed', 'where' => 'form', 'forms' => self::formsInfo($x2), 'page' => self::pageInfo($x2, $page, $fam, $acc)]); throw new HttpError(424, 'cab_changed', ['human' => self::h('changed')]); }
     return ['x' => $x2, 'form' => $form, 'fields' => $fields, 'meters' => $ms, 'done' => self::done($x2), 'page' => $page];
+  }
+  /** 208-а: впустив, лічильників на рахунку немає → 422 cab_no_meters (не «не впускає»): наше пояснення, слова сайту, адреса з картки рахунку. */
+  private static function nmFail(DOMXPath $x, array $msgs, string $acc, string $fam): never {
+    self::diag(['result' => 'nometers', 'where' => 'check', 'msgs' => self::maskMsgs($msgs), 'forms' => self::formsInfo($x)]);
+    throw new HttpError(422, 'cab_no_meters', ['human' => self::h('nometers', ['a' => $acc, 'f' => $fam]), 'site' => array_slice(array_values(array_filter(array_merge($msgs['err'], $msgs['info']), fn($t) => (bool)preg_match(self::NM_RE, $t))), 0, 2), 'addr' => self::addr($x)]);
   }
   private static function pubMeters(array $ms): array { return array_map(fn($m) => array_intersect_key($m, array_flip(['key', 'label', 'kind', 'serial', 'room', 'prev', 'prevDate'])), $ms); }
   private static function dates(array $fields): array {

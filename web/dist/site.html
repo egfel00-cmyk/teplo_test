@@ -6237,7 +6237,8 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
       px_off_yes: "Відв’язати", px_offed: "Відв’язано", px_login_edit: "Змінити вхід", px_login_set: "Вписати дані входу ХТМ", px_htm_all: "Усе про ХТМ цієї квартири",
       px_vk_s: "Так входимо на сайт Водоканалу — без пароля.", px_vk_acc: "Особовий рахунок Водоканалу", px_vk_acc_h: "Є на квитанції Харківводоканалу.", px_vk_none_s: "впишіть, щоб надсилати воду у фоні",
       px_vk_bad_s: "сайт не знайшов рахунок із таким прізвищем — перевірте їх", px_vk_n: "лічильників на сайті: {n}", px_s_vk: "Надсилаємо у фоні — за рахунком {a}", px_s_vk_need: "Не надсилаємо — впишіть нижче особовий рахунок і прізвище",
-      px_s_vk_bad: "Не надсилаємо — сайт не пускає з цими рахунком і прізвищем", px_vk_down: "Наш сервер зараз не може відкрити сайт Водоканалу — надішлемо, щойно відкриється", px_vk_down_p: "Сайт не відповідає", px_vk_hot: "Гаряча вода — разом із холодною",
+      px_s_vk_bad: "Не надсилаємо — сайт не пускає з цими рахунком і прізвищем", px_s_vk_nm: "Не надсилаємо — на рахунку на сайті не значаться лічильники",
+      px_vk_nm: "Впускає, лічильників немає", px_vk_nm_s: "сайт впускає з цими рахунком і прізвищем, але пише, що на рахунку не значаться лічильники — попросіть Водоканал узяти їх на облік",px_vk_down: "Наш сервер зараз не може відкрити сайт Водоканалу — надішлемо, щойно відкриється", px_vk_down_p: "Сайт не відповідає", px_vk_hot: "Гаряча вода — разом із холодною",
       px_vk_site_down: "Наш сервер зараз не може відкрити сайт Водоканалу — пробуємо кожні 10 хв.", px_vk_site_bg: "Сайт Водоканалу перевіряємо самі кожні 10 хв.", px_vk_auto_t: "Надсилати після фото в бот", px_lb_mail: "Дані для листа",
       px_lb_cab: "Вхід у кабінет", px_lb_form: "Дані для форми на сайті", px_s_lb: "Надсилаємо у фоні", px_s_lb_mail: "Надсилаємо у фоні — листом на {to}",
       px_s_lb_bad: "Не надсилаємо — перевірка не пройшла, перевірте дані нижче", px_s_lb_off: "Підключено, але надсилання у фоні вимкнено", px_s_lb_need: "Не надсилаємо — впишіть дані нижче",
@@ -6271,7 +6272,7 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
       cb_hacc: 'Рахунок ХТМ', cb_hacc0: 'Оберіть рахунок', cb_hacc_no: 'у кабінеті рахунку не знайшли', 
       cb_htm_nometer: 'Кабінет підключено, а теплолічильника від ХТМ у квартирах немає.', cb_htm_ok: 'Кабінет відкрився{m}. Прийом показань: {o}.',
       cb_htm_cap: 'Минулого разу кабінет показав перевірку «я не робот» — її ми не проходимо. Спробуйте «Перевірити» пізніше або внесіть самі.',
-      cb_checked: 'Перевірено {d}', cb_checked0: 'Ще не перевіряли', cb_checked_n: 'Перевірено {d}: лічильників у формі — {n}', cb_checked_bad: 'Перевірка {d} не вдалася',
+      cb_checked: 'Перевірено {d}', cb_checked0: 'Ще не перевіряли', cb_checked_n: 'Перевірено {d}: лічильників у формі — {n}', cb_checked_bad: 'Перевірка {d} не вдалася', cb_checked_nm: 'Перевірено {d}: сайт впускає, але лічильників на рахунку немає',
       cb_check: 'Перевірити', cb_check_h: 'Перевірити — увійдемо й дійдемо до форми показань, нічого не надсилаючи.',
       cb_check_vk: '«Перевірити» — увійдемо рахунком і прізвищем і подивимось форму, нічого не надсилаючи.', cb_conn: 'Підключити',
       cb_last: 'Останнє надсилання: {d} — {s}', cb_last0: 'Ще нічого не надсилали',
@@ -7797,7 +7798,8 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
       px_off_yes: "Отвязать", px_offed: "Отвязано", px_login_edit: "Изменить вход", px_login_set: "Вписать данные входа ХТМ", px_htm_all: "Всё про ХТМ этой квартиры",
       px_vk_s: "Так входим на сайт Водоканала — без пароля.", px_vk_acc: "Лицевой счёт Водоканала", px_vk_acc_h: "Есть в квитанции Харьковводоканала.", px_vk_none_s: "впишите, чтобы отправлять воду в фоне",
       px_vk_bad_s: "сайт не нашёл счёт с такой фамилией — проверьте их", px_vk_n: "счётчиков на сайте: {n}", px_s_vk: "Отправляем в фоне — по счёту {a}", px_s_vk_need: "Не отправляем — впишите ниже лицевой счёт и фамилию",
-      px_s_vk_bad: "Не отправляем — сайт не пускает с этими счётом и фамилией", px_vk_down: "Наш сервер сейчас не может открыть сайт Водоканала — отправим, как только откроется", px_vk_down_p: "Сайт не отвечает", px_vk_hot: "Горячая вода — вместе с холодной",
+      px_s_vk_bad: "Не отправляем — сайт не пускает с этими счётом и фамилией", px_s_vk_nm: "Не отправляем — на счёте на сайте не числятся счётчики",
+      px_vk_nm: "Пускает, счётчиков нет", px_vk_nm_s: "сайт пускает с этими счётом и фамилией, но пишет, что на счёте не числятся счётчики — попросите Водоканал взять их на учёт",px_vk_down: "Наш сервер сейчас не может открыть сайт Водоканала — отправим, как только откроется", px_vk_down_p: "Сайт не отвечает", px_vk_hot: "Горячая вода — вместе с холодной",
       px_vk_site_down: "Наш сервер сейчас не может открыть сайт Водоканала — пробуем каждые 10 мин.", px_vk_site_bg: "Сайт Водоканала проверяем сами каждые 10 мин.", px_vk_auto_t: "Отправлять после фото в бот", px_lb_mail: "Данные для письма",
       px_lb_cab: "Вход в кабинет", px_lb_form: "Данные для формы на сайте", px_s_lb: "Отправляем в фоне", px_s_lb_mail: "Отправляем в фоне — письмом на {to}",
       px_s_lb_bad: "Не отправляем — проверка не прошла, проверьте данные ниже", px_s_lb_off: "Подключено, но отправка в фоне выключена", px_s_lb_need: "Не отправляем — впишите данные ниже",
@@ -7831,7 +7833,7 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
       cb_hacc: 'Счёт ХТМ', cb_hacc0: 'Выберите счёт', cb_hacc_no: 'в кабинете счёт не нашли', 
       cb_htm_nometer: 'Кабинет подключён, а теплосчётчика от ХТМ в квартирах нет.', cb_htm_ok: 'Кабинет открылся{m}. Приём показаний: {o}.',
       cb_htm_cap: 'В прошлый раз кабинет показал проверку «я не робот» — её мы не проходим. Попробуйте «Проверить» позже или внесите сами.',
-      cb_checked: 'Проверено {d}', cb_checked0: 'Ещё не проверяли', cb_checked_n: 'Проверено {d}: счётчиков в форме — {n}', cb_checked_bad: 'Проверка {d} не удалась',
+      cb_checked: 'Проверено {d}', cb_checked0: 'Ещё не проверяли', cb_checked_n: 'Проверено {d}: счётчиков в форме — {n}', cb_checked_bad: 'Проверка {d} не удалась', cb_checked_nm: 'Проверено {d}: сайт пускает, но счётчиков на счёте нет',
       cb_check: 'Проверить', cb_check_h: 'Проверить — войдём и дойдём до формы показаний, ничего не отправляя.',
       cb_check_vk: '«Проверить» — войдём по счёту и фамилии и посмотрим форму, ничего не отправляя.', cb_conn: 'Подключить',
       cb_last: 'Последняя отправка: {d} — {s}', cb_last0: 'Ещё ничего не отправляли',
@@ -14244,7 +14246,7 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
   function pxEdDone(fid, pid) { delete PX.ed[fid + ':' + pid]; delete PX.ferr[pid]; delete PX.err[pid]; delete PX.val[pid]; }
   /** Підсумок збереженого способу: назва + стан, рядки «що збережено», чому не працює, «Змінити». */
   function pxCard(w, o) {
-    var st = w.st || { c: 'neutral', t: '' }, hot = st.c === 'bad' || st.c === 'warn';
+    var st = w.st || { c: 'neutral', t: '' }, hot = (st.c === 'bad' || st.c === 'warn') && !st.calm;   // 208-а: calm — дані правильні, «Змінити» не головна
     return '<div class="px-card' + (hot ? ' px-card-hot' : '') + '" data-key="px-card-' + w.id + '">' +
       '<div class="px-card-h"><b class="px-card-t">' + esc(w.title) + '</b><span class="px-line px-c-' + st.c + '" data-key="px-wst-' + w.id + '">' + pxStIc(st.c) + '<span>' + esc(st.t) + '</span></span></div>' +
       (w.rows && w.rows.length ? '<dl class="px-dl">' + w.rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>' : '') + (w.extra || '') +
@@ -14446,8 +14448,9 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
   // ---------- Водоканал: особовий рахунок і прізвище квартири (один спосіб) ----------
   function pxVkIn(p, where) {
     var w = p.water || {}, id = p.id, k = 'vk:' + id, kv = PX.val[k] || {}, fe = PX.ferr[k] || {}, ck = CB.vk[id], pc = w.chk, busy = CB.busy === 'vk:' + id, has = cbVkOk(p), down = vkcDown();
-    var okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null;
-    var st = busy ? { c: 'info', t: t('px_chk_now') } : okChk === false ? { c: 'bad', t: t('px_a_bad'), why: ck && ck.err ? ck.err : t('px_vk_bad_s') }
+    var okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null, nm = vkNm(p);
+    var st = busy ? { c: 'info', t: t('px_chk_now') } : nm ? { c: 'warn', t: t('px_vk_nm'), why: ck && ck.err ? ck.err : t('px_vk_nm_s'), calm: 1 }
+      : okChk === false ? { c: 'bad', t: t('px_a_bad'), why: ck && ck.err ? ck.err : t('px_vk_bad_s') }
       : okChk ? { c: 'ok', t: t('px_works'), why: '' } : { c: 'info', t: t('hwa_st_set'), why: '' };   // «ще не перевіряли» — рядком «Перевірено …» нижче, не двічі
     var n = ck && ck.ok ? ck.n : pc && pc.ok ? pc.n : null, rows = [[t('px_r_acc'), '<span class="tn">' + esc(waccW(w, 'cold')) + '</span>'], [t('px_a_sur'), esc(String(w.surname || '').trim())]];
     if (okChk && n) rows.push([t('px_r_meters'), esc(String(n))]);
@@ -14458,11 +14461,13 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
         { id: 'px-vacc-' + where, name: 'acc', num: true, label: t('px_vk_acc'), hint: t('px_vk_acc_h'), value: kv.acc !== undefined ? kv.acc : waccW(w, 'cold'), err: fe.acc },
         { id: 'px-vsur-' + where, name: 'sur', ac: 'family-name', cap: 'characters', label: t('px_a_sur'), hint: t('px_a_sur_h'), value: kv.sur !== undefined ? kv.sur : String(w.surname || ''), err: fe.sur }] }] });
   }
+  /** 208-а: остання перевірка — сайт Водоканалу впустив, але на рахунку не значаться лічильники (а не «не впускає»). */
+  function vkNm(p) { var ck = CB.vk[p.id], pc = (p.water || {}).chk; return ck ? !!(ck.err && ck.nm) : !!(pc && pc.at && !pc.ok && pc.nm); }
   function pxVk(g, p) {
     if (!hcOn()) return pxPage({ key: 'prefs-cab-vk', org: g.org, tone: 'neutral', st: t('px_none'), more: cbLoginBox() });
     vjLoad(); vksLoad();
     var w = p.water || {}, id = esc(p.id), down = vkcDown(), has = cbVkOk(p), ck = CB.vk[p.id], pc = w.chk, okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null;
-    var s = !has ? { c: 'warn', t: t('px_s_vk_need') } : okChk === false ? { c: 'bad', t: t('px_s_vk_bad') } : down ? { c: 'info', t: t('px_vk_down') } : { c: okChk ? 'ok' : 'info', t: t(okChk ? 'px_s_bg' : 'px_s_bg_chk') };
+    var s = !has ? { c: 'warn', t: t('px_s_vk_need') } : vkNm(p) ? { c: 'bad', t: t('px_s_vk_nm') } : okChk === false ? { c: 'bad', t: t('px_s_vk_bad') } : down ? { c: 'info', t: t('px_vk_down') } : { c: okChk ? 'ok' : 'info', t: t(okChk ? 'px_s_bg' : 'px_s_bg_chk') };
     var sends = [], hot = (w.meters || []).filter(cbLive).some(function (m) { return m.kind === 'hot'; }) && hotIsHtm(p);
     if ((w.meters || []).filter(cbLive).some(function (m) { return m.kind !== 'hot'; }) || !hot) sends.push(Object.assign({ k: 'cold', name: t('kd_cold') }, s));
     if (hot) sends.push(Object.assign({ k: 'hot', name: t('px_vk_hot') }, s));
@@ -15394,7 +15399,7 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
       var p = r.p, pid = esc(p.id), w = p.water || {}, ck = CB.vk[p.id], pc = w.chk, busy = CB.busy === 'vk:' + p.id, ln = '';
       if (ck && ck.err) ln = cbLine('cb-bad', 'alert', ck.err, 'cb-vk-chk-' + p.id);
       else if (ck && ck.ok) ln = cbLine('cb-ok', 'check', t(ck.done && !ck.n ? 'cb_vk_done' : 'cb_vk_ok', { n: ck.n, a: ck.addr ? ' (' + ck.addr + ')' : '' }), 'cb-vk-chk-' + p.id);
-      else if (pc && pc.at) ln = cbLine(pc.ok ? 'muted' : 'cb-bad', pc.ok ? '' : 'alert', t(pc.ok ? 'cb_checked_n' : 'cb_checked_bad', { d: lbWhen(Math.round(pc.at / 1000)), n: pc.n || 0 }), 'cb-vk-chk-' + p.id);
+      else if (pc && pc.at) ln = cbLine(pc.ok ? 'muted' : 'cb-bad', pc.ok ? '' : 'alert', t(pc.ok ? 'cb_checked_n' : pc.nm ? 'cb_checked_nm' : 'cb_checked_bad', { d: lbWhen(Math.round(pc.at / 1000)), n: pc.n || 0 }), 'cb-vk-chk-' + p.id);
       else ln = cbLine('muted', '', t('cb_checked0'), 'cb-vk-chk-' + p.id);
       var hot = ((w.meters || []).filter(cbLive).some(function (m) { return m.kind === 'hot'; })) && hotIsHtm(p);   // 177-а: свій постачальник гарячої — ХТМ тут ні до чого
       h += '<div class="cb-pl" data-key="cb-pl-vk-' + pid + '">' + cbPlace(p) +
@@ -15435,9 +15440,9 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
     if (!cbVkOk(p)) { CB.vk[pid] = { err: t('vc_bad') }; render(true); return; }
     CB.busy = 'vk:' + pid; CB.vk[pid] = null; render(true);
     Y().api('POST', '/vk/cab/check', { acc: waccW(w, 'cold').trim(), fam: String(w.surname).trim(), lang: S.lang }).then(function (j) {
-      CB.busy = ''; var ok = j._status === 200 && !!j.meters;
-      CB.vk[pid] = ok ? { ok: 1, n: j.meters.length, done: (j.done || []).length, addr: j.addr || '' } : { err: j.human || t('vkc_fail') };
-      cbVkChk(pid, { at: Date.now(), ok: ok ? 1 : 0, n: ok ? j.meters.length : 0 }); render(true);
+      CB.busy = ''; var ok = j._status === 200 && !!j.meters, nm = j.error === 'cab_no_meters';   // 208-а: впустив, але на рахунку немає лічильників — не «не впускає»
+      CB.vk[pid] = ok ? { ok: 1, n: j.meters.length, done: (j.done || []).length, addr: j.addr || '' } : { err: j.human || t('vkc_fail'), nm: nm ? 1 : 0 };
+      cbVkChk(pid, Object.assign({ at: Date.now(), ok: ok ? 1 : 0, n: ok ? j.meters.length : 0 }, nm ? { nm: 1 } : {})); render(true);
     }, function () { CB.busy = ''; CB.vk[pid] = { err: t('vkc_fail') }; render(true); });
   }
 

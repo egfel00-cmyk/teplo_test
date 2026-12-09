@@ -46,6 +46,17 @@ const U = 'http://127.0.0.1:8013/', VM = 'http://127.0.0.1:8098', DATA = process
   // 4. «Налаштування» → «Кабінети й надсилання» (168-а): рахунок і прізвище — тут же, «Перевірити» без переходу на #vkcab
   await p.goto(U + '#prefs-cabs-vk'); await wait(1200); await wait(600);
   ok('настройки: у Водоканалу рахунок і прізвище квартири в полях, «Перевірити» на місці', await p.inputValue('#cb-vacc-main').catch(() => '') === '905614' && await vis('[data-key=cb-vk-check-main]'));
+  // 5. 208-а (скрін власника 09.12): рахунок і прізвище вірні, а сайт пише «на рахунку не значаться лічильники» — не «Не впускає»
+  await p.goto(U + '#pvp-water-main'); await wait(1500);
+  await p.click('[data-key=px-edit-vk]'); await wait(300);
+  await p.fill('#px-vacc-pvp', '905622'); await p.fill('#px-vsur-pvp', 'Шевченко'); await p.click('[data-key=px-save-vk-pvp]'); await wait(2500);
+  if (process.env.SHOT) await p.screenshot({ path: '/tmp/vc_nometers.png', fullPage: true });
+  const wst = await txt('[data-key=px-wst-vk]'), why = await txt('[data-key=px-why-vk]'), snd = await txt('[data-key=px-sends]');
+  ok('208-а: вхід — «Впускає, лічильників немає», пояснення «правильні … не значаться лічильники», без «Не впускає»', /Впускає, лічильників немає/.test(wst) && /правильні/.test(why) && /не значаться лічильники/.test(why) && !/Не впускає/.test(wst + why), [wst, why]);
+  ok('208-а: «Що надсилаємо» — «на рахунку на сайті не значаться лічильники», не «не пускає»', /не значаться лічильники/.test(snd) && !/не пускає/.test(snd), snd);
+  ok('208-а: «Змінити» — не головна кнопка (дані правильні)', /\bsec\b/.test(await p.getAttribute('[data-key=px-edit-vk]', 'class') || ''));
+  await p.reload(); await wait(1500);
+  ok('208-а: після перезавантаження — те саме зі збереженої перевірки', /Впускає, лічильників немає/.test(await txt('[data-key=px-wst-vk]')) && /не значаться/.test(await txt('[data-key=px-sends]')));
   ok('без ошибок JS', errs.length === 0, errs);
   await b.close();
   console.log('\nИтог: ' + pass + ' OK, ' + fail + ' FAIL'); process.exit(fail ? 1 : 0);

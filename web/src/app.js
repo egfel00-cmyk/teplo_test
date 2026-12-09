@@ -2442,7 +2442,7 @@
   function pxEdDone(fid, pid) { delete PX.ed[fid + ':' + pid]; delete PX.ferr[pid]; delete PX.err[pid]; delete PX.val[pid]; }
   /** Підсумок збереженого способу: назва + стан, рядки «що збережено», чому не працює, «Змінити». */
   function pxCard(w, o) {
-    var st = w.st || { c: 'neutral', t: '' }, hot = st.c === 'bad' || st.c === 'warn';
+    var st = w.st || { c: 'neutral', t: '' }, hot = (st.c === 'bad' || st.c === 'warn') && !st.calm;   // 208-а: calm — дані правильні, «Змінити» не головна
     return '<div class="px-card' + (hot ? ' px-card-hot' : '') + '" data-key="px-card-' + w.id + '">' +
       '<div class="px-card-h"><b class="px-card-t">' + esc(w.title) + '</b><span class="px-line px-c-' + st.c + '" data-key="px-wst-' + w.id + '">' + pxStIc(st.c) + '<span>' + esc(st.t) + '</span></span></div>' +
       (w.rows && w.rows.length ? '<dl class="px-dl">' + w.rows.map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + r[1] + '</dd></div>'; }).join('') + '</dl>' : '') + (w.extra || '') +
@@ -2644,8 +2644,9 @@
   // ---------- Водоканал: особовий рахунок і прізвище квартири (один спосіб) ----------
   function pxVkIn(p, where) {
     var w = p.water || {}, id = p.id, k = 'vk:' + id, kv = PX.val[k] || {}, fe = PX.ferr[k] || {}, ck = CB.vk[id], pc = w.chk, busy = CB.busy === 'vk:' + id, has = cbVkOk(p), down = vkcDown();
-    var okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null;
-    var st = busy ? { c: 'info', t: t('px_chk_now') } : okChk === false ? { c: 'bad', t: t('px_a_bad'), why: ck && ck.err ? ck.err : t('px_vk_bad_s') }
+    var okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null, nm = vkNm(p);
+    var st = busy ? { c: 'info', t: t('px_chk_now') } : nm ? { c: 'warn', t: t('px_vk_nm'), why: ck && ck.err ? ck.err : t('px_vk_nm_s'), calm: 1 }
+      : okChk === false ? { c: 'bad', t: t('px_a_bad'), why: ck && ck.err ? ck.err : t('px_vk_bad_s') }
       : okChk ? { c: 'ok', t: t('px_works'), why: '' } : { c: 'info', t: t('hwa_st_set'), why: '' };   // «ще не перевіряли» — рядком «Перевірено …» нижче, не двічі
     var n = ck && ck.ok ? ck.n : pc && pc.ok ? pc.n : null, rows = [[t('px_r_acc'), '<span class="tn">' + esc(waccW(w, 'cold')) + '</span>'], [t('px_a_sur'), esc(String(w.surname || '').trim())]];
     if (okChk && n) rows.push([t('px_r_meters'), esc(String(n))]);
@@ -2656,11 +2657,13 @@
         { id: 'px-vacc-' + where, name: 'acc', num: true, label: t('px_vk_acc'), hint: t('px_vk_acc_h'), value: kv.acc !== undefined ? kv.acc : waccW(w, 'cold'), err: fe.acc },
         { id: 'px-vsur-' + where, name: 'sur', ac: 'family-name', cap: 'characters', label: t('px_a_sur'), hint: t('px_a_sur_h'), value: kv.sur !== undefined ? kv.sur : String(w.surname || ''), err: fe.sur }] }] });
   }
+  /** 208-а: остання перевірка — сайт Водоканалу впустив, але на рахунку не значаться лічильники (а не «не впускає»). */
+  function vkNm(p) { var ck = CB.vk[p.id], pc = (p.water || {}).chk; return ck ? !!(ck.err && ck.nm) : !!(pc && pc.at && !pc.ok && pc.nm); }
   function pxVk(g, p) {
     if (!hcOn()) return pxPage({ key: 'prefs-cab-vk', org: g.org, tone: 'neutral', st: t('px_none'), more: cbLoginBox() });
     vjLoad(); vksLoad();
     var w = p.water || {}, id = esc(p.id), down = vkcDown(), has = cbVkOk(p), ck = CB.vk[p.id], pc = w.chk, okChk = ck ? (ck.err ? false : !!ck.ok) : pc && pc.at ? !!pc.ok : null;
-    var s = !has ? { c: 'warn', t: t('px_s_vk_need') } : okChk === false ? { c: 'bad', t: t('px_s_vk_bad') } : down ? { c: 'info', t: t('px_vk_down') } : { c: okChk ? 'ok' : 'info', t: t(okChk ? 'px_s_bg' : 'px_s_bg_chk') };
+    var s = !has ? { c: 'warn', t: t('px_s_vk_need') } : vkNm(p) ? { c: 'bad', t: t('px_s_vk_nm') } : okChk === false ? { c: 'bad', t: t('px_s_vk_bad') } : down ? { c: 'info', t: t('px_vk_down') } : { c: okChk ? 'ok' : 'info', t: t(okChk ? 'px_s_bg' : 'px_s_bg_chk') };
     var sends = [], hot = (w.meters || []).filter(cbLive).some(function (m) { return m.kind === 'hot'; }) && hotIsHtm(p);
     if ((w.meters || []).filter(cbLive).some(function (m) { return m.kind !== 'hot'; }) || !hot) sends.push(Object.assign({ k: 'cold', name: t('kd_cold') }, s));
     if (hot) sends.push(Object.assign({ k: 'hot', name: t('px_vk_hot') }, s));
@@ -3592,7 +3595,7 @@
       var p = r.p, pid = esc(p.id), w = p.water || {}, ck = CB.vk[p.id], pc = w.chk, busy = CB.busy === 'vk:' + p.id, ln = '';
       if (ck && ck.err) ln = cbLine('cb-bad', 'alert', ck.err, 'cb-vk-chk-' + p.id);
       else if (ck && ck.ok) ln = cbLine('cb-ok', 'check', t(ck.done && !ck.n ? 'cb_vk_done' : 'cb_vk_ok', { n: ck.n, a: ck.addr ? ' (' + ck.addr + ')' : '' }), 'cb-vk-chk-' + p.id);
-      else if (pc && pc.at) ln = cbLine(pc.ok ? 'muted' : 'cb-bad', pc.ok ? '' : 'alert', t(pc.ok ? 'cb_checked_n' : 'cb_checked_bad', { d: lbWhen(Math.round(pc.at / 1000)), n: pc.n || 0 }), 'cb-vk-chk-' + p.id);
+      else if (pc && pc.at) ln = cbLine(pc.ok ? 'muted' : 'cb-bad', pc.ok ? '' : 'alert', t(pc.ok ? 'cb_checked_n' : pc.nm ? 'cb_checked_nm' : 'cb_checked_bad', { d: lbWhen(Math.round(pc.at / 1000)), n: pc.n || 0 }), 'cb-vk-chk-' + p.id);
       else ln = cbLine('muted', '', t('cb_checked0'), 'cb-vk-chk-' + p.id);
       var hot = ((w.meters || []).filter(cbLive).some(function (m) { return m.kind === 'hot'; })) && hotIsHtm(p);   // 177-а: свій постачальник гарячої — ХТМ тут ні до чого
       h += '<div class="cb-pl" data-key="cb-pl-vk-' + pid + '">' + cbPlace(p) +
@@ -3633,9 +3636,9 @@
     if (!cbVkOk(p)) { CB.vk[pid] = { err: t('vc_bad') }; render(true); return; }
     CB.busy = 'vk:' + pid; CB.vk[pid] = null; render(true);
     Y().api('POST', '/vk/cab/check', { acc: waccW(w, 'cold').trim(), fam: String(w.surname).trim(), lang: S.lang }).then(function (j) {
-      CB.busy = ''; var ok = j._status === 200 && !!j.meters;
-      CB.vk[pid] = ok ? { ok: 1, n: j.meters.length, done: (j.done || []).length, addr: j.addr || '' } : { err: j.human || t('vkc_fail') };
-      cbVkChk(pid, { at: Date.now(), ok: ok ? 1 : 0, n: ok ? j.meters.length : 0 }); render(true);
+      CB.busy = ''; var ok = j._status === 200 && !!j.meters, nm = j.error === 'cab_no_meters';   // 208-а: впустив, але на рахунку немає лічильників — не «не впускає»
+      CB.vk[pid] = ok ? { ok: 1, n: j.meters.length, done: (j.done || []).length, addr: j.addr || '' } : { err: j.human || t('vkc_fail'), nm: nm ? 1 : 0 };
+      cbVkChk(pid, Object.assign({ at: Date.now(), ok: ok ? 1 : 0, n: ok ? j.meters.length : 0 }, nm ? { nm: 1 } : {})); render(true);
     }, function () { CB.busy = ''; CB.vk[pid] = { err: t('vkc_fail') }; render(true); });
   }
 
