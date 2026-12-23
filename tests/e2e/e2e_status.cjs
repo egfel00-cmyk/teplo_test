@@ -24,7 +24,8 @@ const U = 'http://127.0.0.1:8013/';
   ok('меню не за краєм екрана', inView);
   await p.keyboard.press('Escape'); await p.waitForTimeout(100);
   ok('Esc закриває меню, фокус на чипсі', !(await p.$('[data-key=st-menu]')) && (await p.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-key'))) === 'st-w20261015');
-  await p.click('[data-key="st-w20261015"]'); await p.waitForTimeout(100); await p.click('h1'); await p.waitForTimeout(100);
+  await p.click('[data-key="st-w20261015"]'); await p.waitForTimeout(100); await p.mouse.click(5, 400);   // поле сторінки (заголовка на першому екрані вкладки не видно — 209-а)
+  await p.waitForTimeout(100);
   ok('клік повз — меню закрилось', !(await p.$('[data-key=st-menu]')));
   await pick('w20261015', 'not'); let s = await st(); let r = s.water.find(x => x.id === 'w20261015');
   ok('гаряча «Не передано» → знято лише ХТМ (Водоканал лишився), чипс «не передано»', !r.sent.htm && !!r.sent.vk && /не передано/i.test(await chip('w20261015')), r.sent);
