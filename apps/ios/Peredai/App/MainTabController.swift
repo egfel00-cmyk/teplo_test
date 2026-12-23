@@ -2,12 +2,14 @@ import SwiftUI
 import UIKit
 import WebKit
 
-/// Нативні вкладки (UITabBar — у iOS 26 «рідке скло» системи) над одним живим сайтом: Квартири · Історія · Статистика · Налаштування,
-/// як нижні вкладки сайту (їх сайт у застосунку ховає). Перемикання вкладки = маршрут сайту; сайт сам каже, яка вкладка його
+/// Вкладки над одним живим сайтом: Квартири · Історія · Статистика · Налаштування, як нижні вкладки сайту (їх сайт у застосунку ховає).
+/// 209-а (власник 23.12): на iPhone — своя плаваюча капсула GlassTabBar, що меншає при гортанні (сторінка йде під нею, без смуги позаду);
+/// на iPad — системний UITabBarController, як і був. На перших екранах вкладок рідної панелі із заголовком немає — лише всередині, з «‹».
+/// Перемикання вкладки = маршрут сайту; сайт сам каже, яка вкладка його
 /// (свайп «назад», посилання всередині), а на екранах вводу (майстри, внесення показань) вкладки ховаються — як на сайті.
 /// 156-а (крок 3 плану навігації): ввід і передача показань — листом знизу (той самий WKWebView переїжджає в лист),
 /// квартира — назвою під заголовком і меню на ньому.
-final class MainTabController: UITabBarController, UITabBarControllerDelegate, UIAdaptivePresentationControllerDelegate {
+final class MainTabController: UIViewController, UITabBarControllerDelegate, UIAdaptivePresentationControllerDelegate {
     private struct Tab { let route: String; let title: String; let symbol: String }
     private let defs: [Tab] = [
         Tab(route: "home", title: L10n.tabHome, symbol: "house"),
@@ -17,27 +19,25 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
     ]
     private var host: WebHost { WebHost.shared }
     private var started = false
+    /// Навігації вкладок: на iPhone — одна (вкладка — лише маршрут сайту), на iPad — по одній на вкладку в системному UITabBarController.
+    private var navs: [UINavigationController] = []
+    private var pad: UITabBarController?
+    private var glass: GlassTabBar?
+    private var current = 0
+    private var barHidden = false
+    /// Гортання сторінки: останнє положення й накопичений шлях в один бік.
+    private var scrollObs: NSKeyValueObservation?
+    private var lastY: CGFloat = 0
+    private var scrollAcc: CGFloat = 0
+    private var siteBg = ""
     /// Лист вводу показань (поки відкритий, сайт — у ньому) і знімок сторінки під ним у вкладці.
     private var sheet: SheetController?
     private var placeholder: UIView?
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        delegate = self
         view.backgroundColor = UIColor(named: "Housing")
-        // 155-а (розбір навігації за HIG): у кожної вкладки — рідна панель навігації: назва екрана від сайту, «‹» або «Скасувати» зліва.
-        // Логотип сайту в застосунку схований (html.in-app), тож «де я» і «куди назад» — там, де їх шукають на iPhone.
-        viewControllers = defs.enumerated().map { i, t in
-            let vc = UIViewController()
-            vc.view.backgroundColor = UIColor(named: "Housing")
-            vc.navigationItem.title = t.title
-            vc.navigationItem.largeTitleDisplayMode = .never
-            if t.route == "prefs" { vc.navigationItem.rightBarButtonItem = feedbackItem() }
-            let nav = UINavigationController(rootViewController: vc)
-            nav.navigationBar.prefersLargeTitles = false
-            nav.tabBarItem = UITabBarItem(title: t.title, image: UIImage(systemName: t.symbol), tag: i)
-            return nav
-        }
+        if UIDevice.current.userInterfaceIdiom == .phone { setupPhone() } else { setupPad() }
         host.onRoute = { [weak self] r in self?.siteRoute(r) }
         host.onPopup = { [weak self] vc in self?.presentTop(vc) }
         host.onDirty = { [weak self] on in self?.sheet?.isModalInPresentation = on }
@@ -45,38 +45,199 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
         attachWeb(to: rootVC(0)?.view)
     }
 
-    override func viewDidAppear(_ animated: Bool) {
-        super.viewDidAppear(animated)
-        if !started {
-            started = true
-            host.start()
+    /// Один екран із панеллю навігації під сайт; панель на корені вкладки схована (siteRoute).
+    private func makeNav(_ t: Tab) -> UINavigationController {
+        let vc = UIViewController()
+        vc.view.backgroundColor = UIColor(named: "Housing")
+        vc.navigationItem.title = t.title
+        vc.navigationItem.largeTitleDisplayMode = .never
+        let nav = UINavigationController(rootViewController: vc)
+        nav.navigationBar.prefersLargeTitles = false
+        nav.setNavigationBarHidden(true, animated: false)
+        return nav
+    }
+
+    private func embed(_ child: UIViewController) {
+        addChild(child)
+        child.view.frame = view.bounds
+        child.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        view.addSubview(child.view)
+        child.didMove(toParent: self)
+    }
+
+    private func setupPhone() {
+        let nav = makeNav(defs[0])
+        navs = [nav]
+        embed(nav)
+        let bar = GlassTabBar(items: defs.map { GlassTabBar.Item(title: $0.title, symbol: $0.symbol) })
+        bar.onSelect = { [weak self] i in self?.choose(i) }
+        glass = bar
+        view.addSubview(bar)
+        accessoryBox.translatesAutoresizingMaskIntoConstraints = false
+        accessoryBox.isHidden = true
+        view.addSubview(accessoryBox)
+        GlassTabBar.roundCapsule(accessoryBox)
+        if #unavailable(iOS 26.0) { accessoryBox.layer.cornerRadius = Self.accessoryHeight / 2 }
+        // трохи нижче безпечної зони, як системні вкладки iOS 26; на iPhone з кнопкою — 10 від краю
+        let bottom = bar.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -Self.barGap(0))
+        barBottom = bottom
+        NSLayoutConstraint.activate([
+            bottom,
+            bar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            accessoryBox.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            accessoryBox.widthAnchor.constraint(equalTo: view.widthAnchor, constant: -32),
+            accessoryBox.heightAnchor.constraint(equalToConstant: Self.accessoryHeight),
+            accessoryBox.bottomAnchor.constraint(equalTo: bar.topAnchor, constant: -8),
+        ])
+        scrollObs = host.webView.scrollView.observe(\.contentOffset, options: [.new]) { [weak self] _, _ in
+            MainActor.assumeIsolated { self?.scrolled() }
         }
     }
 
-    func tabBarController(_ tbc: UITabBarController, didSelect vc: UIViewController) {
-        guard let i = viewControllers?.firstIndex(of: vc) else { return }
+    private func setupPad() {
+        navs = defs.enumerated().map { i, t in
+            let nav = makeNav(t)
+            nav.tabBarItem = UITabBarItem(title: t.title, image: UIImage(systemName: t.symbol), tag: i)
+            return nav
+        }
+        let tabs = UITabBarController()
+        tabs.delegate = self
+        tabs.viewControllers = navs
+        pad = tabs
+        embed(tabs)
+    }
+
+    // MARK: — 209-а: плаваючі вкладки iPhone
+
+    private var barBottom: NSLayoutConstraint?
+    private let accessoryBox = UIVisualEffectView(effect: GlassTabBar.material())
+    private static let accessoryHeight: CGFloat = 48
+
+    /// Відступ капсули від низу екрана: лінія «додому» (34) → 22, без неї → 10.
+    private static func barGap(_ safeBottom: CGFloat) -> CGFloat { max(10, safeBottom - 12) }
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        glass?.fit(width: view.bounds.width)
+        updateInsets()
+    }
+
+    override func viewSafeAreaInsetsDidChange() {
+        super.viewSafeAreaInsetsDidChange()
+        updateInsets()
+    }
+
+    /// Сторінка йде під капсулою до самого низу; скільки під нею закрито — безпечною зоною: сайт бере її з env(safe-area-inset-bottom)
+    /// і лишає останньому рядку місце. Висота — повної капсули (мала її не міняє, щоб сторінка не перераховувалась при гортанні).
+    private func updateInsets() {
+        guard let nav = navs.first, glass != nil else { return }
+        let gap = Self.barGap(view.safeAreaInsets.bottom)
+        if let c = barBottom, abs(c.constant + gap) > 0.5 { c.constant = -gap }
+        let above = gap + GlassTabBar.fullHeight + (accessoryBox.isHidden ? 0 : Self.accessoryHeight + 8)
+        let extra = barHidden ? 0 : max(0, above - view.safeAreaInsets.bottom)
+        if abs(nav.additionalSafeAreaInsets.bottom - extra) > 0.5 { nav.additionalSafeAreaInsets.bottom = extra }
+    }
+
+    /// Гортають униз — капсула меншає (плашка строку над нею ховається), гортають угору чи верх сторінки — повна. Ті самі пороги, що на сайті (navMin).
+    /// «Гумка» за краями — не напрямок. VoiceOver — завжди повна.
+    private func scrolled() {
+        let sv = host.webView.scrollView
+        let maxY = max(0, sv.contentSize.height - sv.bounds.height)
+        let y = min(max(0, sv.contentOffset.y), maxY)
+        let d = y - lastY
+        lastY = y
+        guard glass != nil, sheet == nil else { return }
+        if y < 24 || maxY < 120 || UIAccessibility.isVoiceOverRunning { scrollAcc = 0; setCompact(false); return }
+        guard d != 0 else { return }
+        scrollAcc = (d > 0) == (scrollAcc > 0) ? scrollAcc + d : d
+        if scrollAcc > 24 { setCompact(true) } else if scrollAcc < -16 { setCompact(false) }
+    }
+
+    private func setCompact(_ on: Bool) {
+        guard let bar = glass, bar.isCompact != on else { return }
+        bar.setCompact(on)
+        guard !accessoryBox.isHidden else { return }
+        UIView.animate(withDuration: 0.2, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) { self.showAccessory(!on) }
+    }
+
+    /// Плашка строку: сховати / показати матеріалом (прозорість самого UIVisualEffectView ламає скло й розмиття).
+    private func showAccessory(_ on: Bool) {
+        accessoryBox.effect = on ? GlassTabBar.material() : nil
+        accessoryBox.contentView.alpha = on ? 1 : 0
+        accessoryBox.isUserInteractionEnabled = on
+    }
+
+    /// Вкладку вибрала людина: iPhone — капсулою, iPad — системною панеллю.
+    private func choose(_ i: Int) {
+        guard i < defs.count else { return }
+        mark(i)
+        setCompact(false)
         attachWeb(to: rootVC(i)?.view)
         UISelectionFeedbackGenerator().selectionChanged()
         host.go(defs[i].route)
     }
 
+    /// Підсвітити вкладку (без переходу).
+    private func mark(_ i: Int) {
+        current = i
+        glass?.select(i)
+        if let pad, pad.selectedIndex != i { pad.selectedIndex = i }
+    }
+
+    /// Тема сайту може не збігатися з темою iPhone (за замовчуванням сайт темний): капсула, панель і смуга під годинником — у темі й кольорі сайту.
+    private func applySiteTheme(_ r: SiteRoute) {
+        let style: UIUserInterfaceStyle = r.theme == "dark" ? .dark : r.theme == "light" ? .light : .unspecified
+        if let w = view.window, w.overrideUserInterfaceStyle != style { w.overrideUserInterfaceStyle = style }
+        guard r.bg != siteBg, let c = UIColor(siteHex: r.bg) else { return }
+        siteBg = r.bg
+        view.backgroundColor = c
+        for i in navs.indices { rootVC(i)?.view.backgroundColor = c }
+        host.webView.backgroundColor = c
+        host.webView.scrollView.backgroundColor = c
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if !started {
+            started = true
+            host.start()
+            #if DEBUG
+            // CI (скрини): -PeredaiScroll 500 — прогорнути сторінку, щоб побачити малу капсулу вкладок
+            let sy = UserDefaults.standard.integer(forKey: "PeredaiScroll")
+            if sy > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 11) { [weak self] in
+                    self?.host.webView.scrollView.setContentOffset(CGPoint(x: 0, y: sy), animated: true)
+                }
+            }
+            #endif
+        }
+    }
+
+    func tabBarController(_ tbc: UITabBarController, didSelect vc: UIViewController) {
+        guard let i = navs.firstIndex(where: { $0 === vc }) else { return }
+        choose(i)
+    }
+
     /// Сайт перейшов сам (посилання, «назад», нагадування) — підсвітити його вкладку, на екранах вводу сховати вкладки,
     /// на панелі — назва екрана і «‹» / «Скасувати» (куди — вирішує сайт: TeploHost.back).
     private func siteRoute(_ r: SiteRoute) {
+        applySiteTheme(r)
         if r.sheet {
             openSheet()
             if let s = sheet { configureSheet(s, r) }
             return
         }
         closeSheet()
-        if let i = defs.firstIndex(where: { $0.route == r.tab }), i != selectedIndex {
-            selectedIndex = i
-        }
-        attachWeb(to: rootVC(selectedIndex)?.view)
+        if let i = defs.firstIndex(where: { $0.route == r.tab }), i != current { mark(i) }
+        attachWeb(to: rootVC(current)?.view)
         dropPlaceholder()
         setBarHidden(r.bare)
-        guard let item = rootVC(selectedIndex)?.navigationItem else { return }
-        item.title = r.title.isEmpty ? defs[selectedIndex].title : r.title
+        // 209-а: перший екран вкладки — без панелі із заголовком (назву видно на вкладці, вибір квартири й виду — на сторінці); усередині — панель з «‹»
+        if let nav = rootVC(current)?.navigationController, nav.isNavigationBarHidden != r.up.isEmpty {
+            nav.setNavigationBarHidden(r.up.isEmpty, animated: false)
+        }
+        guard let item = rootVC(current)?.navigationItem else { return }
+        item.title = r.title.isEmpty ? defs[current].title : r.title
         item.titleView = titleView(r, title: item.title ?? "")
         if r.up.isEmpty {
             item.leftBarButtonItem = nil
@@ -88,9 +249,8 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
             b.accessibilityLabel = r.back.isEmpty ? L10n.back : r.back
             item.leftBarButtonItem = b
         }
-        // праворуч: «Відгук» — лише на корені «Налаштувань»; 157-а — «+» сторінки лічильника, меню видів «Історії» / «Статистики» (> 4 видів)
+        // праворуч: 157-а — «+» сторінки лічильника, меню видів (> 4 видів). «Відгук» на корені «Налаштувань» — рядком сторінки «Написати нам» (209-а)
         var right: [UIBarButtonItem] = []
-        if defs[selectedIndex].route == "prefs" && r.up.isEmpty { right.append(feedbackItem()) }
         if !r.add.isEmpty { right.append(addItem(r.add)) }
         if !r.kinds.isEmpty { right.append(kindsItem(r)) }
         item.rightBarButtonItems = right
@@ -131,15 +291,13 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
         return UIBarButtonItem(customView: btn)
     }
 
-    // MARK: — 157-а: плашка над вкладками (iOS 26, як міні-плеєр «Музики») — в останні дні вікна
+    // MARK: — 157-а: плашка над вкладками (як міні-плеєр «Музики») — в останні дні вікна
 
     private var accessoryKey = ""
 
     /// Найближчий непереданий строк у межах `soon` (4) днів — «Світло — до 3 грудня · Внести»; дотик — на лічильник. Немає — плашки немає.
     /// Та сама умова, що в Live Activity й нагадуваннях (строки — з сайту, застосунок їх не вигадує).
     private func updateAccessory(_ p: SchedPayload) {
-        #if compiler(>=6.2)
-        guard #available(iOS 26.0, *) else { return }
         let cal = Calendar.current
         let today = Day.parse(p.today) ?? cal.startOfDay(for: Date())
         var soon = p.soon
@@ -153,7 +311,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
             return left >= 0 && left <= soon ? (it, due) : nil
         }.sorted { $0.1 < $1.1 }
         guard let first = open.first else {
-            if !accessoryKey.isEmpty { accessoryKey = ""; bottomAccessory = nil }
+            if !accessoryKey.isEmpty { accessoryKey = ""; setAccessory(nil) }
             return
         }
         let it = first.0, due = first.1
@@ -171,8 +329,26 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             self?.host.open(g: route, place: place)
         }
-        bottomAccessory = UITabAccessory(contentView: v)
-        #endif
+        setAccessory(v)
+    }
+
+    /// iPhone — своя капсула над вкладками; iPad — системне місце над панеллю (iOS 26).
+    private func setAccessory(_ v: UIView?) {
+        if let pad {
+            #if compiler(>=6.2)
+            if #available(iOS 26.0, *) { pad.bottomAccessory = v.map { UITabAccessory(contentView: $0) } }
+            #endif
+            return
+        }
+        accessoryBox.contentView.subviews.forEach { $0.removeFromSuperview() }
+        if let v {
+            v.frame = accessoryBox.contentView.bounds
+            v.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+            accessoryBox.contentView.addSubview(v)
+        }
+        accessoryBox.isHidden = v == nil || barHidden
+        showAccessory(glass?.isCompact != true)
+        updateInsets()
     }
 
     // MARK: — 156-а: квартира в заголовку
@@ -200,7 +376,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
 
     private func openSheet() {
         guard sheet == nil else { return }
-        let tabRoot = rootVC(selectedIndex)?.view
+        let tabRoot = rootVC(current)?.view
         // під листом — знімок сторінки, з якої відкрили (сам сайт переїжджає в лист)
         if let root = tabRoot, placeholder == nil, let snap = host.webView.snapshotView(afterScreenUpdates: false) {
             snap.frame = host.webView.frame
@@ -260,7 +436,7 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
     func presentationControllerDidDismiss(_ pc: UIPresentationController) {
         guard let s = sheet, pc.presentedViewController === s else { return }
         sheet = nil
-        attachWeb(to: rootVC(selectedIndex)?.view)
+        attachWeb(to: rootVC(current)?.view)
         if let p = placeholder { p.superview?.bringSubviewToFront(p) }
         host.cancel()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in if self?.sheet == nil { self?.dropPlaceholder() } }
@@ -278,23 +454,31 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
 
     // MARK: —
 
-    private func feedbackItem() -> UIBarButtonItem {
-        let b = UIBarButtonItem(image: UIImage(systemName: "bubble.left"), primaryAction: UIAction { [weak self] _ in self?.host.feedback() })
-        b.accessibilityLabel = L10n.feedback
-        return b
-    }
-
+    /// Екран вкладки: на iPhone він один на всі вкладки, на iPad — свій у кожної.
     private func rootVC(_ i: Int) -> UIViewController? {
-        guard let vcs = viewControllers, i < vcs.count else { return nil }
-        return (vcs[i] as? UINavigationController)?.viewControllers.first ?? vcs[i]
+        guard !navs.isEmpty else { return nil }
+        return navs[min(i, navs.count - 1)].viewControllers.first
     }
 
     private func setBarHidden(_ hidden: Bool) {
-        if #available(iOS 18.0, *) {
-            if isTabBarHidden != hidden { setTabBarHidden(hidden, animated: true) }
-        } else if tabBar.isHidden != hidden {
-            tabBar.isHidden = hidden
+        if let pad {
+            if #available(iOS 18.0, *) {
+                if pad.isTabBarHidden != hidden { pad.setTabBarHidden(hidden, animated: true) }
+            } else if pad.tabBar.isHidden != hidden {
+                pad.tabBar.isHidden = hidden
+            }
+            return
         }
+        guard let bar = glass, barHidden != hidden else { return }
+        barHidden = hidden
+        bar.isUserInteractionEnabled = !hidden
+        bar.accessibilityElementsHidden = hidden
+        accessoryBox.isHidden = hidden || accessoryKey.isEmpty
+        showAccessory(true)
+        bar.setCompact(false, animated: false)
+        // з’їжджає за нижній край (а не гасне: прозорість ламає скло)
+        UIView.animate(withDuration: 0.25) { bar.transform = hidden ? CGAffineTransform(translationX: 0, y: 160) : .identity }
+        updateInsets()
     }
 
     /// Один WKWebView переїжджає у вибрану вкладку чи в лист (стан сайту — той самий).
@@ -305,11 +489,13 @@ final class MainTabController: UITabBarController, UITabBarControllerDelegate, U
         web.removeFromSuperview()
         web.translatesAutoresizingMaskIntoConstraints = false
         target.addSubview(web)
+        // iPhone: сторінка — до самого низу, під плаваючими вкладками (209-а); лист вводу й iPad — до безпечної зони, як були
+        let under = glass != nil && navs.contains { $0.viewControllers.first?.view === target }
         NSLayoutConstraint.activate([
             web.topAnchor.constraint(equalTo: target.safeAreaLayoutGuide.topAnchor),
             web.leadingAnchor.constraint(equalTo: target.leadingAnchor),
             web.trailingAnchor.constraint(equalTo: target.trailingAnchor),
-            web.bottomAnchor.constraint(equalTo: target.safeAreaLayoutGuide.bottomAnchor),
+            web.bottomAnchor.constraint(equalTo: under ? target.bottomAnchor : target.safeAreaLayoutGuide.bottomAnchor),
         ])
     }
 
@@ -436,6 +622,15 @@ final class WindowAccessoryView: UIControl {
     @objc private func tapped() { onTap?() }
 
     override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
+}
+
+private extension UIColor {
+    /// «#111827» з теми сайту.
+    convenience init?(siteHex: String) {
+        let h = siteHex.hasPrefix("#") ? String(siteHex.dropFirst()) : siteHex
+        guard h.count == 6, let v = Int(h, radix: 16) else { return nil }
+        self.init(red: CGFloat((v >> 16) & 0xFF) / 255, green: CGFloat((v >> 8) & 0xFF) / 255, blue: CGFloat(v & 0xFF) / 255, alpha: 1)
+    }
 }
 
 private extension UIFont {

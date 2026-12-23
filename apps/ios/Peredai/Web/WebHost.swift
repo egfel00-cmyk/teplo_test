@@ -42,6 +42,7 @@ final class WebHost: NSObject {
         let ucc = WKUserContentController()
         // 156-а: що вміє застосунок — сайт читає до свого старту (v3: лист для вводу показань, меню квартири на заголовку)
         // 157-а: v4 — налаштування списком, «+» і меню видів на панелі, свайп і контекстне меню рядків історії
+        // 209-а: v5 — на корені вкладок рідної панелі немає, сторінка йде під плаваючі вкладки (висота — у безпечній зоні)
         ucc.addUserScript(Self.nativeScript())
         cfg.userContentController = ucc
         webView = WKWebView(frame: .zero, configuration: cfg)
@@ -94,7 +95,7 @@ final class WebHost: NSObject {
     /// Що вміє застосунок (сайт читає до свого старту) і множник тексту.
     private static func nativeScript() -> WKUserScript {
         let z = zoom(UIApplication.shared.preferredContentSizeCategory)
-        return WKUserScript(source: "window.PeredaiNative={v:4,sheet:1,pmenu:1,list:1,add:1,km:1,ctx:1,ocr:1,torch:\(NativeTorch.available ? 1 : 0),tz:\(z)};",
+        return WKUserScript(source: "window.PeredaiNative={v:5,sheet:1,pmenu:1,list:1,add:1,km:1,ctx:1,ocr:1,torch:\(NativeTorch.available ? 1 : 0),tz:\(z)};",
                             injectionTime: .atDocumentStart, forMainFrameOnly: true)
     }
 
@@ -530,6 +531,9 @@ struct SiteRoute {
     /// 157-а: «+» на панелі (підпис для VoiceOver; '' — немає), види історії / статистики для меню на панелі (> 4).
     struct Kind { let k: String; let name: String; let on: Bool }
     let add: String
+    /// 209-а: тема сайту (auto | light | dark) і колір тла — рідним частинам.
+    let theme: String
+    let bg: String
     let kinds: [Kind]
     let kindsLbl: String
 
@@ -545,6 +549,7 @@ struct SiteRoute {
         }
         let pm = m["pm"] as? [String: Any] ?? [:]
         pmAll = pm["all"] as? String ?? ""; pmAdd = pm["add"] as? String ?? ""; pmLbl = pm["lbl"] as? String ?? ""
+        theme = s("th"); bg = s("bg")
         add = s("add"); kindsLbl = s("kml")
         kinds = (m["km"] as? [[String: Any]] ?? []).compactMap { x in
             guard let k = x["k"] as? String, let n = x["n"] as? String else { return nil }
