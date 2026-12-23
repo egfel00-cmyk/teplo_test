@@ -2538,17 +2538,17 @@ details.mypay[open] > summary .mypay-amt, details.mypay[open] > summary .mypay-s
 /* 156-а (крок 3 плану навігації iOS): у застосунку v3 квартира — у заголовку (назва під ним і меню), не плашкою й кнопками на сторінці;
    у листі вводу «Скасувати» / «‹» і головна кнопка — на панелі листа, тож їхні копії на сторінці зайві. Головну ховаємо візуально, а не display:none —
    Enter на клавіатурі й далі зберігає форму. */
-.app-v3 .place-sw, .app-v3 .place-bar:not(.compact), .in-sheet .place-bar.compact, .in-sheet .wiz-cancel, .in-sheet .wiz-top:has(> a.btn.ghost:first-child) { display: none; }
+.app-v3:not(.app-v5) .place-sw, .app-v5:not(.tab-root) .place-sw, .app-v3 .place-bar:not(.compact), .in-sheet .place-bar.compact, .in-sheet .wiz-cancel, .in-sheet .wiz-top:has(> a.btn.ghost:first-child) { display: none; }
 .in-sheet .app-mirror { position: absolute !important; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .in-sheet .main.bare { padding-bottom: var(--sp-5); }
 /* 157-а (крок 4 плану навігації iOS), застосунок v4. Головна дія сторінки лічильника — «+» на панелі, кнопка сторінки схована (і порожня клітинка сітки). */
 .app-v4 #main .app-add, .app-v4 .hg-act:not(:has(> :not(.app-add))) { display: none; }
 /* Види історії й статистики: більше 4 — меню на панелі застосунку; до 4 — сегменти в один ряд, без значків (як UISegmentedControl) */
-.app-v4 .kind-sw, .app-v4 .kind-sw.many { display: flex; max-width: none; border-radius: 10px; padding: 2px; gap: 2px; }
-.app-v4 .kind-sw button, .app-v4 .kind-sw.many button { flex: 1 1 0; min-height: 34px; border-radius: 8px; font-size: 13px; padding: 0 4px; }
-.app-v4 .kind-sw button .ico { display: none; }
-.app-v4 .kind-sw button[aria-pressed="true"] { box-shadow: 0 1px 3px rgba(0,0,0,.16); }
-.app-v4 .kind-sw.k5, .app-v4 .kind-sw.many.k5 { display: none; }
+.app-v4 .kind-sw:not(.k5), .app-v4 .kind-sw.many:not(.k5) { display: flex; max-width: none; border-radius: 10px; padding: 2px; gap: 2px; }
+.app-v4 .kind-sw:not(.k5) button, .app-v4 .kind-sw.many:not(.k5) button { flex: 1 1 0; min-height: 34px; border-radius: 8px; font-size: 13px; padding: 0 4px; }
+.app-v4 .kind-sw:not(.k5) button .ico { display: none; }
+.app-v4 .kind-sw:not(.k5) button[aria-pressed="true"] { box-shadow: 0 1px 3px rgba(0,0,0,.16); }
+.app-v4:not(.app-v5) .kind-sw.k5, .app-v4:not(.app-v5) .kind-sw.many.k5 { display: none; }   /* 209-а: у v5 першому екрану панелі немає — сегменти на сторінці */
 /* Налаштування рідним списком: розділи з рядками «›» (Налаштування iPhone) — рядок веде на екран групи */
 .ios-groups { display: grid; gap: var(--sp-5); }
 .ios-sh { margin: 0 0 6px 16px; font-size: 13px; font-weight: 500; color: var(--c-ink-2); }
@@ -2802,7 +2802,6 @@ h1 { font-size: 28px; letter-spacing: -.02em; line-height: 32px; }   /* 164-я: 
   --c-housing: #F0EEEA; --c-surface: #FFFFFF; --c-surface-2: #F6F5F2; --c-ink: #1A1916; --c-ink-2: #56534B; --c-line: #E5E2DC; --c-field-line: #8A867C;
   --gl-line: #E0DCD4; --gl-sh: 0 1px 2px rgba(40, 34, 22, .07); --r-card: 18px; --r-row: 12px; --c-ghost-hover: rgba(26, 25, 22, .05);
 }
-:root:root[data-lskin="c"]:not([data-theme="dark"]) .nav { background: #FFFFFF; border-top-color: var(--c-line); }
 :root:root[data-lskin="c"]:not([data-theme="dark"]) .kind-sw { background: var(--c-surface-2); border-color: var(--gl-line); }
 :root:root[data-lskin="c"]:not([data-theme="dark"]) :is(.ucard-top > .ico, .mbox-h > .ico) { background: var(--c-surface-2); box-shadow: inset 0 0 0 1px var(--c-line); }
 :root:root[data-lskin="c"]:not([data-theme="dark"]) .ios-row .ios-ico { background: var(--c-surface-2); box-shadow: inset 0 0 0 1px var(--c-line); color: var(--c-ink); }
@@ -2873,14 +2872,7 @@ h1 { font-size: 28px; letter-spacing: -.02em; line-height: 32px; }   /* 164-я: 
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .ucard-add { background: var(--acc-fill); border-color: transparent; color: #FFFFFF; box-shadow: none; }
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .ucard-add:hover { background: color-mix(in srgb, var(--acc-fill) 88%, #000); }
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .hrow :is(.hr-q, .hr-m) { color: var(--c-ink); }
-/* плаваюча панель табів (телефон) */
-@media (max-width: 959px) {
-  :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .nav { left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); padding: 4px 6px; border: 1px solid var(--gl-line); border-radius: 26px;
-    background: #FFFFFF; box-shadow: 0 10px 28px -10px rgba(40, 34, 22, .32), 0 2px 6px rgba(40, 34, 22, .06); }
-  :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .nav a { min-height: 54px; }
-  :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .fab { bottom: calc(82px + env(safe-area-inset-bottom)); }
-  :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) body:has(.fab) .main:not(.bare) { padding-bottom: calc(148px + env(safe-area-inset-bottom)); }
-}
+/* плаваюча панель табів (телефон) — одна для всіх тем, блок «209-а» в кінці */
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pgroup { border-color: var(--gl-line); border-radius: 18px; box-shadow: var(--gl-sh); }
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pgroup > summary > .ico:first-child { box-sizing: content-box; padding: 6px; border-radius: 9px; color: #FFFFFF; background: var(--pc, #6B6359); }
 :root:root[data-lskin="c"][data-lsk]:not([data-theme="dark"]) .pgroup > summary .pg-t b { font-weight: 500; }
@@ -3998,3 +3990,36 @@ details.tips-box.nm-box[open] > summary { border-bottom: 1px solid var(--c-line)
 .wacc .dest-h:has(> .grow > .dest-org1:only-child):not(:has(.pill)) { display: none; }
 /* 202-а: екран постачальника — назва вже в шапці «Передача показань», у блоці тарифу й оплати її не повторюємо */
 .pvp-send.px ~ .pvp-one .prov-org:not(:has(.muted)) { display: none; }   /* 203-я: лише шаблон ХТМ / Водоканалу / КП — у «свого» назву не ховаємо (e2e_myprov) */
+
+/* ---------- 209-а (власник 23.12): нижні вкладки — плаваюча напівпрозора капсула, при гортанні вниз меншає (як в Instagram); перші екрани вкладок — без заголовка ----------
+   Одна на всі теми. Стан nav-min ставить app.js (navMin): лишаються значки, підписи гаснуть, капсула нижча й вужча. Рух — лише transform / opacity,
+   сторінка не перераховується. Дотик у малій — не менше 44 px. На ≥ 960 — бічне меню, цього блоку немає. */
+@media (max-width: 959px) {
+  :root { --nav-b: max(10px, calc(env(safe-area-inset-bottom, 0px) - 12px)); --nav-top: calc(var(--nav-b) + 62px); }   /* низ капсули (на iPhone — трохи нижче лінії «додому», як у системних) і її верх */
+  :root:root .nav:not(.nav-side) { left: 12px; right: 12px; bottom: var(--nav-b); height: 62px; max-width: 460px; margin-inline: auto; box-sizing: border-box; padding: 0 7px;
+    grid-template-columns: repeat(var(--nav-n, 5), minmax(0, 1fr)); align-items: stretch; border: 1px solid color-mix(in srgb, var(--c-ink) 12%, transparent); border-radius: 31px;
+    background: color-mix(in srgb, var(--c-surface) 62%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6);
+    box-shadow: 0 10px 28px -10px rgba(0, 0, 0, .34), 0 1px 3px rgba(0, 0, 0, .08); contain: layout style;
+    transform-origin: 50% 100%; transition: transform .26s var(--ease); }
+  :root:root .nav:not(.nav-side) a { position: relative; min-height: 0; height: 100%; gap: 0; color: var(--c-ink); -webkit-tap-highlight-color: transparent; }
+  :root:root .nav:not(.nav-side) a svg { flex: none; padding: 4px 16px; transform: translateY(-9px); transition: transform .26s var(--ease), background-color .16s var(--ease), color .16s var(--ease); }
+  :root:root .nav:not(.nav-side) a span { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); font-size: 11px; line-height: 14px; white-space: nowrap; transition: opacity .16s var(--ease); }
+  .nav-min:root:root .nav:not(.nav-side) { transform: scale(.76); }   /* 62 → 47 px, дотик ≥ 45; значки назад до свого розміру */
+  .nav-min:root:root .nav:not(.nav-side) a svg { transform: scale(1.2); }
+  .nav-min:root:root .nav:not(.nav-side) a span { opacity: 0; }
+  .nav-solid:root:root .nav:not(.nav-side) { background: var(--c-surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* що стояло над старою панеллю на всю ширину */
+  :root:root .fab:not(.fab-bare) { bottom: calc(var(--nav-top) + 10px); }
+  :root:root:not(.in-app) .toast { bottom: calc(var(--nav-top) + 12px); }
+  :root:root .cc:not(.cc-bare) { bottom: calc(var(--nav-top) + 8px); }
+  :root:root:not(.in-app) body:has(.fab) .main:not(.bare) { padding-bottom: calc(var(--nav-top) + 76px); }
+  /* перший екран вкладки: назву й так видно на вибраній вкладці — панелі із заголовком угорі немає (для читалок екрана заголовок лишається); усередині рівнів — є */
+  .tab-root #main > h1 { position: absolute; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tab-root #main { padding-top: var(--sp-3); }
+  /* застосунок iPhone v5: сторінка йде під рідні вкладки, їхня висота — у безпечній зоні */
+  .app-v5 .main:not(.bare), .app-v5 body:has(.fab) .main:not(.bare) { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); }
+  :root:root.app-v5 .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); }
+  :root:root.app-v5 .cc { bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); }
+}
+@media (max-width: 959px) and (prefers-reduced-transparency: reduce) { :root:root .nav:not(.nav-side) { background: var(--c-surface); -webkit-backdrop-filter: none; backdrop-filter: none; } }
+@media (max-width: 959px) and (prefers-reduced-motion: reduce) { :root:root .nav:not(.nav-side), :root:root .nav:not(.nav-side) a svg, :root:root .nav:not(.nav-side) a span { transition: none; } }

@@ -215,6 +215,9 @@
   // 157-а (крок 4 плану навігації iOS): v4 — налаштування рідним списком («›» → екран групи), «+» на панелі сторінки лічильника (кнопка сторінки схована),
   // види історії й статистики (> 4) — меню на панелі, ≤ 4 — сегменти в один ряд; рядок історії: свайп ліворуч — статус, довге натискання — меню застосунку
   if (NATV >= 4) document.documentElement.classList.add('app-v4');
+  // 209-а (власник 23.12): v5 — на перших екранах вкладок рідної панелі із заголовком немає (вибір квартири й виду — знову на сторінці), усередині — є, з «‹»;
+  // сторінка йде під плаваючі вкладки застосунку, їхня висота — у env(safe-area-inset-bottom)
+  if (NATV >= 5) document.documentElement.classList.add('app-v5');
   /** 157-а: «Розмір тексту» iPhone (Dynamic Type) — застосунок дає множник (0,88…1,3), сторінка масштабується й перекладається під вужчу ширину
    *  (meta viewport: ширина = екран ÷ множник), як «Масштаб» у Safari. WKWebView.pageZoom лише збільшував — сторінка вилазила праворуч.
    *  iPad (екран ≥ 600) — без змін. */
@@ -224,8 +227,19 @@
     if (!m || sw >= 600) return;
     if (!VP0) VP0 = m.getAttribute('content') || 'width=device-width, initial-scale=1, viewport-fit=cover';
     z = +z || 1; if (!(z >= 0.8 && z <= 1.4)) z = 1;
-    m.setAttribute('content', Math.abs(z - 1) < 0.01 ? VP0 : 'width=' + Math.round(sw / z) + ', initial-scale=' + Math.round(z * 1000) / 1000 + ', viewport-fit=cover');
+    var k = Math.round(z * 1000) / 1000;
+    m.setAttribute('content', Math.abs(z - 1) < 0.01 ? VP0 : 'width=' + Math.round(sw / z) + ', initial-scale=' + k + (NOZOOM ? ', minimum-scale=' + k + ', maximum-scale=' + k + ', user-scalable=no' : '') + ', viewport-fit=cover');
   }
+  /** 209-а (власник 23.12: «какой-то зум работает, можно зумить интерфейс»): у застосунку iPhone і у вікні Telegram сторінка — це інтерфейс, двома пальцями
+   *  не масштабується (і поле вводу її не «підтягує»). Розмір тексту — «Розмір тексту» iPhone (appZoom), фото — свій перегляд з масштабом (photoView).
+   *  У звичайному браузері масштаб лишаємо: він потрібен людям зі слабким зором (WCAG 1.4.4). */
+  var NOZOOM = false;
+  function noZoom() {
+    if (NOZOOM) return; var m = document.querySelector('meta[name="viewport"]'); if (!m) return; NOZOOM = true;
+    m.setAttribute('content', 'width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover');
+    ['gesturestart', 'gesturechange'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });   // iOS: щипок
+  }
+  if (APP) noZoom();
   if (NATV >= 4) try { if (window.PeredaiNative.tz) appZoom(window.PeredaiNative.tz); } catch (e0) { /* старий застосунок */ }
   function appPost(m) { if (!APP) return; try { APP.postMessage(m); } catch (e) { /* старий застосунок */ } }
   function appMirror() { if (!APP) return; clearTimeout(appMirror._t); appMirror._t = setTimeout(function () { var js = ''; try { js = window.localStorage.getItem(KEY) || ''; } catch (e) { js = JSON.stringify(S, jsonFix); } appPost({ t: 'state', s: js, at: Date.now() }); }, 1200); }
@@ -330,9 +344,11 @@
       m.add = ad ? String(ad.getAttribute('aria-label') || ad.textContent || '').replace(/\s+/g, ' ').trim() : '';
       // види історії й статистики: більше 4 — меню на панелі (сегменти на сторінці сховані), інакше — сегменти в один ряд на сторінці
       var ks = /^(history|stats)$/.test(r) && S.onboarded ? kinds() : [], cv = ks.length ? curView() : '';
-      m.km = ks.length > 4 ? kord(ks).map(function (k) { return { k: k, n: t('kv_' + k), on: k === cv }; }) : [];
+      m.km = ks.length > 4 && NATV < 5 ? kord(ks).map(function (k) { return { k: k, n: t('kv_' + k), on: k === cv }; }) : [];
       m.kml = t('kv_label');
     }
+    // v5: сторінка йде під плаваючі вкладки й до самого годинника — застосунок фарбує рідні частини кольором теми сайту (вона може не збігатися з темою iPhone)
+    if (NATV >= 5) { var th5 = S.theme || 'dark', tc5 = document.querySelector('meta[name="theme-color"]'); m.th = th5 === 'auto' ? 'auto' : th5 === 'light' ? 'light' : 'dark'; m.bg = (tc5 && tc5.getAttribute('content')) || ''; }
     APP_LAST.close = (view && view.closeTo) || (S.onboarded ? 'home' : '');
     var sig = JSON.stringify(m);
     if (sig !== APP_LAST.sig) {
@@ -11959,6 +11975,30 @@
     vv.addEventListener('resize', fix); vv.addEventListener('scroll', fix); window.addEventListener('scroll', fix, { passive: true });
     document.addEventListener('focusout', function () { setTimeout(fix, 400); });
   })();
+  /** 209-а (власник 23.12: «нижний таб бар при скролле должен уменьшаться и быть на прозрачном фоне, как в инстаграме»): гортають униз — панель вкладок
+   *  меншає (лишаються значки, підписи ховаються), гортають угору, верх сторінки чи інший екран — знову повна. Лише клас nav-min на <html>, рух — CSS.
+   *  У застосунку iPhone вкладки рідні (GlassTabBar.swift) — те саме правило там. */
+  var NAVMIN = { on: false, y: 0, acc: 0, raf: 0 };
+  function navMin(v) { NAVMIN.acc = 0; if (NAVMIN.on === v) return; NAVMIN.on = v; document.documentElement.classList.toggle('nav-min', v); }
+  if (!APP) {
+    // слабкі Android (розмиття під прокруткою смикає кадри) — та сама капсула без розмиття
+    if (/Android/.test(navigator.userAgent || '') && window.TeploAcc && TeploAcc.lite()) document.documentElement.classList.add('nav-solid');
+    window.addEventListener('scroll', function () {
+      if (NAVMIN.raf) return;
+      NAVMIN.raf = requestAnimationFrame(function () {
+        NAVMIN.raf = 0;
+        // «гумка» iOS за верхнім і нижнім краєм — не напрямок гортання
+        var max = Math.max(0, document.documentElement.scrollHeight - window.innerHeight), y = Math.max(0, Math.min(max, window.scrollY || 0)), d = y - NAVMIN.y; NAVMIN.y = y;
+        if (y < 24 || max < 120) { navMin(false); return; }
+        if (!d) return;
+        NAVMIN.acc = (d > 0) === (NAVMIN.acc > 0) ? NAVMIN.acc + d : d;
+        if (NAVMIN.acc > 24) navMin(true); else if (NAVMIN.acc < -16) navMin(false);
+      });
+    }, { passive: true });
+    window.addEventListener('hashchange', function () { navMin(false); });
+    // клавіатура (Tab) дійшла до вкладок — підписи потрібні
+    document.addEventListener('focusin', function (e) { if (e.target.closest && e.target.closest('.nav') && e.target.matches(':focus-visible')) navMin(false); });
+  }
   function routeName() {
     var h = (location.hash || '').replace(/^#/, ''), rt = h.match(/^reset-([a-f0-9]{48})$/);
     // посилання з листа «новий пароль» (123-я): токен — у змінну, з адреси геть (інакше потрапив би в журнал, історію й скріни)
@@ -12057,6 +12097,7 @@
     if (!view.route) view.route = r;
     tgBack(S.onboarded ? (view.bare ? view.closeTo : FLOW_RE.test(r) ? backTo('history') : r !== homeRoute() ? backTo(homeRoute()) : '') || '' : '');
     if (FB.open) { var ft = document.getElementById('fb-text'); if (ft) FB.text = ft.value; ['name', 'email', 'tg'].forEach(function (k) { var e = document.getElementById('fb-' + k); if (e) FB[k] = e.value; }); }
+    document.documentElement.classList.toggle('tab-root', !!S.onboarded && !view.bare && /^(home|places|history|stats|prefs)$/.test(r));   // 209-а: перший екран вкладки
     document.getElementById('root').innerHTML = shell(view);
     document.documentElement.lang = S.lang;
     document.title = view.html.indexOf('lp-hero') >= 0 && SEO_TITLE ? SEO_TITLE : t('brand');   // на лендинге — заголовок для поиска (его ставит index.php)
@@ -12943,7 +12984,7 @@
       setTimeout(function () { if (!ccOn()) { VPEND = !ccGet(); return; } var a = visitAct(); VACT.key = a.stage + '/' + a.meters + '/' + a.recs; VACT.at = Date.now(); VPING(a); }, 1500);
     } catch (e) { /* без localStorage — не считаем */ }
   })();
-  if (tw && tw.initData) { try { tw.ready(); tw.expand(); applyTheme(); if (tw.onEvent) tw.onEvent('themeChanged', function () { applyTheme(); safeRender(); }); } catch (e) { /* старый клиент */ } }
+  if (tw && tw.initData) { noZoom(); try { tw.ready(); tw.expand(); applyTheme(); if (tw.onEvent) tw.onEvent('themeChanged', function () { applyTheme(); safeRender(); }); } catch (e) { /* старый клиент */ } }
   if (window.TEPLO_API && window.TeploVision) window.TeploVision.initServer({}, false);
   // кнопка из напоминания бота: ?go=wnew — ввод воды (&k=hot|cold — какой вид первым), ?go=enew / gnew — свет / газ, ?go=hnew — показания тепла (мастер), ?go=heat — страница тепла
   function deepLink(g, pid, q, wk) {

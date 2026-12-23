@@ -90,6 +90,7 @@ e2e_src
 e2e_status
 e2e_stepkb
 e2e_taprace
+e2e_tabbar
 e2e_tgwin
 e2e_themesync
 e2e_two_devices ../ocr-lab/out/p_two_far.jpg

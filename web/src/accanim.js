@@ -9,6 +9,7 @@
  *
  * Намір (відкрита / закрита) — одразу: стрілка повертається з першого дотику (клас shut), стан у застосунку записується на початку
  * згортання (подія toggle з open = false), щоб перемальовка посеред руху не повернула стару. Дубль click без нового дотику (WebView) — пропускаємо.
+ * Палець — на pointerup, не на click (209-а: iPhone віддавав click лише з другого дотику); миша, клавіатура, VoiceOver — click, як були.
  * Хуки: TeploAcc.hooks.before(d) — до заміру висоти при відкритті (застосунок додає «Згорнути» внизу), .intent(d, open) — свій стан. */
 (function () {
   'use strict';
@@ -95,17 +96,39 @@
     watch(ms);
   }
 
-  // дотик / натискання на шапку — справжня дія; click без нього впритул до попереднього — дубль (WebView)
+  /** Шапка розкривашки під пальцем: null — не наша (кнопка чи посилання всередині, data-noanim, чужий summary). */
+  function headOf(t) {
+    var sm = t && t.closest && t.closest('summary'), d = sm && sm.parentElement;
+    if (!d || d.tagName !== 'DETAILS' || sumOf(d) !== sm || d.hasAttribute('data-noanim')) return null;
+    var it = t.closest('a[href], button, input, select, textarea, label'); if (it && it !== sm && sm.contains(it)) return null;
+    return d;
+  }
+  // 209-а (власник 23.12, iPhone: «на карточку квартиры надо нажать 2 раза»): click на <summary> на iPhone приходить не завжди. WebKit спершу
+  // «наводить» палець і, якщо за цю мить на сторінці щось з'явилось, вважає перший дотик наведенням — click буде лише з другого (кнопок це не
+  // стосується, summary — так); ще click губиться, коли екран перемалювали між дотиком і click. Тому розкриваємо на pointerup — він є завжди,
+  // а click того самого дотику пропускаємо. Прокрутка (pointercancel, зсув, гальмування пальцем), довге натискання й другий палець — не дотик.
+  var DN = null, UP = 0, SCR = 0, MOVE = 10, HOLD = 700, SAME = 900;
+  document.addEventListener('scroll', function () { SCR = Date.now(); }, { capture: true, passive: true });
   document.addEventListener('pointerdown', function (e) {
-    var sm = e.target.closest && e.target.closest('summary'); if (sm && sm.parentElement && sm.parentElement.tagName === 'DETAILS') sm.parentElement._pd = Date.now();
+    var now = Date.now(), sm = e.target.closest && e.target.closest('summary');
+    if (sm && sm.parentElement && sm.parentElement.tagName === 'DETAILS') sm.parentElement._pd = now;
+    UP = 0; DN = null;
+    if (e.pointerType === 'mouse' || !e.isPrimary || now - SCR < 90) return;
+    var d = headOf(e.target); if (d) DN = { d: d, x: e.clientX, y: e.clientY, t: now };
   }, true);
+  document.addEventListener('pointercancel', function () { DN = null; }, true);
+  document.addEventListener('pointerup', function (e) {
+    var o = DN, now = Date.now(); DN = null;
+    if (!o || !e.isPrimary || !o.d.isConnected || now - o.t > HOLD || SCR > o.t || Math.abs(e.clientX - o.x) > MOVE || Math.abs(e.clientY - o.y) > MOVE) return;
+    UP = now; o.d._ck = now;
+    anim(o.d, !want(o.d));
+  });
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented) return;
-    var sm = e.target.closest && e.target.closest('summary'), d = sm && sm.parentElement;
-    if (!d || d.tagName !== 'DETAILS' || sumOf(d) !== sm || d.hasAttribute('data-noanim')) return;
-    var it = e.target.closest('a[href], button, input, select, textarea, label'); if (it && it !== sm && sm.contains(it)) return;
+    var d = headOf(e.target); if (!d) return;
     e.preventDefault();
     var now = Date.now();
+    if (UP && now - UP < SAME) { UP = 0; return; }   // цей дотик уже спрацював на pointerup (шапку могли й перемалювати — тому не за елементом)
     if (d._ck && now - d._ck < 350 && !(d._pd > d._ck)) return;   // дубль того ж тапу — не розвертаємо рух назад
     d._ck = now;
     anim(d, !want(d));   // посеред руху — у протилежний бік від поточного наміру
